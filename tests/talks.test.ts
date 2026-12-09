@@ -25,6 +25,7 @@ import {
 } from '../lib/flags';
 import { begin, meetingOf } from '../lib/talks';
 import audiencesDue, { askAudience } from '../lib/audiences';
+import { loseContact } from '../lib/rules/turnStart';
 import callForHelp, { callAlly } from '../lib/callForHelp';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
@@ -813,6 +814,15 @@ describe('audiences asked for', (): void => {
     expect(audiencesDue(setUp.dependencies, setUp.human)).eql([setUp.ai]);
 
     await take(new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry));
+
+    expect(audiencesDue(setUp.dependencies, setUp.human)).eql([]);
+  });
+
+  it('are dropped when the two lose contact, not owed when they meet again (civ-clone/web-renderer#1862)', (): void => {
+    const setUp = meet({}, {}, 'peace', 40);
+
+    askAudience(setUp.dependencies, setUp.ai, setUp.human, null);
+    loseContact(setUp.dependencies, setUp.ai, setUp.human);
 
     expect(audiencesDue(setUp.dependencies, setUp.human)).eql([]);
   });

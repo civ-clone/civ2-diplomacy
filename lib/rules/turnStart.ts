@@ -1,6 +1,7 @@
 import {
   AGGRESSOR,
   AGGRESSOR_LONG,
+  AUDIENCE_DUE,
   BROKEN,
   CHANGED_THIS_TURN,
   RECENT_CONTACT,
@@ -1524,7 +1525,8 @@ export const turnStartRules = (
 
 /**
  * Two players lose contact (`diplo_clear_treaty_flags(civ, civ2, 1)`): their `Contact` goes, and with it any war,
- *  and the marks of one; their treaties stay.
+ *  and the marks of one; their treaties stay. An audience either had asked for of the other is dropped too: it is no
+ *  longer owed when they meet again (civ-clone/web-renderer#1862).
  */
 export const loseContact = (
   dependencies: Dependencies,
@@ -1534,7 +1536,12 @@ export const loseContact = (
   activeDeclarations(dependencies, War, player, other).forEach((war) =>
     expireSilently(war, player)
   );
-  clearBoth(dependencies, player, other, AGGRESSOR | SNEAK_ATTACK);
+  clearBoth(
+    dependencies,
+    player,
+    other,
+    AGGRESSOR | SNEAK_ATTACK | AUDIENCE_DUE
+  );
   dependencies.interactionRegistry
     .getByPlayers(player, other)
     .filter((interaction) => interaction instanceof Contact)
