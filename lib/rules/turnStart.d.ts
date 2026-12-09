@@ -194,7 +194,8 @@ export declare const turnStartRules: (
 ) => TurnStart[];
 /**
  * Two players lose contact (`diplo_clear_treaty_flags(civ, civ2, 1)`): their `Contact` goes, and with it any war,
- *  and the marks of one; their treaties stay.
+ *  and the marks of one; their treaties stay. An audience either had asked for of the other is dropped too: it is no
+ *  longer owed when they meet again (civ-clone/web-renderer#1862).
  */
 export declare const loseContact: (
   dependencies: Dependencies,
