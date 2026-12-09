@@ -66,6 +66,7 @@ import {
 } from '@civ-clone/base-diplomacy/lib/lastContact';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import readers from '../lib/readers';
+import audiencesDue from '../lib/audiences';
 import senateIntervenes from '@civ-clone/base-government-senate/lib/senate';
 
 const metAll = (
@@ -277,6 +278,14 @@ describe('treaties', (): void => {
     expect(stale.emitted.map(([event]) => event)).include(
       'civ2-diplomacy:ceasefire-expired'
     );
+    // The audience it is ended at is asked for, and kept in the treaty flags (civ-clone/web-renderer#1850).
+    expect(stale.emitted.map(([event]) => event)).include(
+      'civ2-diplomacy:audience-due'
+    );
+    expect(audiencesDue(stale.dependencies, stale.players[0])).eql([
+      stale.players[1],
+    ]);
+    expect(audiencesDue(fresh.dependencies, fresh.players[0])).eql([]);
   });
 
   it('breaks a treaty it means to break without a word (the original), or openly (the fix)', (): void => {
@@ -713,6 +722,8 @@ describe('the original, rule by rule', (): void => {
 
     expect(hasFlag(setUp.dependencies, computer, person, WITHDRAWAL_DEMANDED))
       .true;
+    // Asked for with no engine to tell, and kept until it is held (civ-clone/web-renderer#1850).
+    expect(audiencesDue(setUp.dependencies, person)).eql([computer]);
   });
 });
 

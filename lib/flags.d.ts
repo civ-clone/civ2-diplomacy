@@ -47,6 +47,9 @@ export declare const COMPUTERS_MET = 33554432;
  *  alliance): the original's popup (`diplomacy.cpp:5232-5251`), asked at once; our own bit, kept until the person
  *  answers (`incidentOfferAccepted`, `incidentOfferDeclined`) or another offer replaces it. */
 export declare const INCIDENT_OFFERED = 67108864;
+/** `holder`, a computer player, has asked for an audience with `toward`, a person, and it hasn't opened yet: our own
+ *  bit, so an audience asked for is kept in a save until it is held (`askAudience`, civ-clone/web-renderer#1850). */
+export declare const AUDIENCE_DUE = 134217728;
 /** The bits cleared at the start of every turn (`civ.cpp:7080`, `& 0xff5fbfff`), and our own `COMPUTERS_MET`. */
 export declare const TURN_BITS: number;
 /** What signing a ceasefire, a peace or an alliance clears both ways (`diplo_set_treaty_flags`, `0x2a60`, less war). */

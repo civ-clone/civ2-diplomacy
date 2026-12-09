@@ -128,6 +128,10 @@ proposals.
 `:war-declared`, `:ally-joins-war`, `:ceasefire-expired`, `:audience-due`, `:treaty-broken` (civ2-enhanced only),
 `:computers-made-peace`, `:computers-went-to-war`, `:contact-lapsed`. Dialogue keys are in `DIALOGUE`.
 
+An audience asked for (`:audience-due`) is also marked in the saved treaty flags (`AUDIENCE_DUE`, `lib/audiences`)
+until the computer player's talks with the person open, so a host can ask `audiencesDue(dependencies, person)` after a
+load for those it hasn't held.
+
 ## Not here, or not as the original
 
 - **Audiences:** a computer player's audience always opens with its request (`Initiate`); the original asks for the

@@ -72,6 +72,7 @@ import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import EiffelTower from '@civ-clone/base-wonder-eiffeltower/EiffelTower';
 import Engine from '@civ-clone/core-engine/Engine';
+import { askAudience } from '../audiences';
 import High from '@civ-clone/core-rule/Priorities/High';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
@@ -389,7 +390,7 @@ export const countIncidents = (
 
     noteIntruders(dependencies, computer, person, intrusion.units);
     setFlag(dependencies, computer, person, WITHDRAWAL_DEMANDED | INCIDENT);
-    engine?.emit('civ2-diplomacy:audience-due', computer, person);
+    askAudience(dependencies, computer, person, engine);
   });
 
   // A review with no incident clears the marks; with no person to review, there was no review.
@@ -1182,7 +1183,7 @@ export const civsMeet = (
           !feelsSecure(dependencies, caller, enemy, nuclear)
         ) {
           callAlly(dependencies, caller, person, enemy);
-          engine.emit('civ2-diplomacy:audience-due', caller, person);
+          askAudience(dependencies, caller, person, engine);
         }
       });
     });
@@ -1330,7 +1331,7 @@ export const turnStartRules = (
             );
             recordContact(dependencies, player, person, turn());
             engine.emit('civ2-diplomacy:ceasefire-expired', player, person);
-            engine.emit('civ2-diplomacy:audience-due', player, person);
+            askAudience(dependencies, player, person, engine);
           })
       )
     ),
