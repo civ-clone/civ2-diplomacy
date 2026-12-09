@@ -14,6 +14,7 @@ import {
   clearBoth,
   hasFlag,
 } from './flags';
+import { audienceHeld } from './audiences';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import {
   CHIEFTAIN,
@@ -300,6 +301,11 @@ export const begin = (
       patienceBefore: patience(dependencies, computer, person).spent(),
       helpRefusal: null,
     };
+
+  // The audience it asked for, if any, is held (civ-clone/web-renderer#1850).
+  if (sides.computerLed) {
+    audienceHeld(dependencies, computer, person);
+  }
 
   // The Great Wall's or the United Nations' owner has no incident to answer (`:451`).
   if (pacifies(dependencies, person)) {

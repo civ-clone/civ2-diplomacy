@@ -15,3 +15,8 @@ export const TREATY_BREAKING_RULE =
 
 /** Civilization II's Senate. */
 export const SENATE_RULE = 'civ2-diplomacy:player/senate-intervenes';
+
+/** What a person may offer in the favours menu: war on any other civilization, met or not, as the original lists them
+ *  (civ-clone/web-renderer#1085). */
+export const JOIN_WAR_AVAILABLE_RULE =
+  'civ2-diplomacy:proposal/available/join-war';

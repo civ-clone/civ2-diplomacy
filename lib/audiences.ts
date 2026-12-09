@@ -1,0 +1,41 @@
+import { AUDIENCE_DUE, clearFlag, hasFlag, setFlag } from './flags';
+import Dependencies from './Dependencies';
+import Engine from '@civ-clone/core-engine/Engine';
+import Player from '@civ-clone/core-player/Player';
+
+/**
+ * `computer` asks for an audience with `person` (a ceasefire's end, a demand to withdraw, a call for help): marked in
+ *  the treaty flags, so a save keeps it until the audience opens (`AUDIENCE_DUE`, cleared by `begin`), and told to
+ *  the hosts (`civ2-diplomacy:audience-due`). Without an engine, only marked.
+ */
+export const askAudience = (
+  dependencies: Dependencies,
+  computer: Player,
+  person: Player,
+  engine: Pick<Engine, 'emit'> | null
+): void => {
+  setFlag(dependencies, computer, person, AUDIENCE_DUE);
+  engine?.emit('civ2-diplomacy:audience-due', computer, person);
+};
+
+/** The audience `computer` asked for with `person` has opened. */
+export const audienceHeld = (
+  dependencies: Dependencies,
+  computer: Player,
+  person: Player
+): void => clearFlag(dependencies, computer, person, AUDIENCE_DUE);
+
+/** The players still in the game that have asked for an audience with `person` and not yet had it. */
+export const audiencesDue = (
+  dependencies: Pick<Dependencies, 'interactionRegistry' | 'playerRegistry'>,
+  person: Player
+): Player[] =>
+  dependencies.playerRegistry
+    .entries()
+    .filter(
+      (computer: Player) =>
+        computer !== person &&
+        hasFlag(dependencies, computer, person, AUDIENCE_DUE)
+    );
+
+export default audiencesDue;

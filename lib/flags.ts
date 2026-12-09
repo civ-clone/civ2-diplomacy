@@ -56,6 +56,10 @@ export const COMPUTERS_MET = 0x2000000;
  *  answers (`incidentOfferAccepted`, `incidentOfferDeclined`) or another offer replaces it. */
 export const INCIDENT_OFFERED = 0x4000000;
 
+/** `holder`, a computer player, has asked for an audience with `toward`, a person, and it hasn't opened yet: our own
+ *  bit, so an audience asked for is kept in a save until it is held (`askAudience`, civ-clone/web-renderer#1850). */
+export const AUDIENCE_DUE = 0x8000000;
+
 /** The bits cleared at the start of every turn (`civ.cpp:7080`, `& 0xff5fbfff`), and our own `COMPUTERS_MET`. */
 export const TURN_BITS =
   CHANGED_THIS_TURN | WAR_THIS_TURN | MET_THIS_TURN | COMPUTERS_MET;

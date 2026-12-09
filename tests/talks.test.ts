@@ -24,6 +24,7 @@ import {
   setFlag,
 } from '../lib/flags';
 import { begin, meetingOf } from '../lib/talks';
+import audiencesDue, { askAudience } from '../lib/audiences';
 import callForHelp, { callAlly } from '../lib/callForHelp';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
@@ -789,5 +790,30 @@ describe('talks', (): void => {
       TreatyLevel.Peace
     );
     expect(callForHelp(setUp.dependencies, setUp.ai, setUp.human)).equal(null);
+  });
+});
+
+describe('audiences asked for', (): void => {
+  it('are kept in the treaty flags until the computer player opens its talks, not when the person does (civ-clone/web-renderer#1850)', async (): Promise<void> => {
+    const setUp = meet({}, {}, 'peace', 40),
+      emitted: unknown[][] = [];
+
+    askAudience(setUp.dependencies, setUp.ai, setUp.human, {
+      emit: (...args: unknown[]) => emitted.push(args),
+    } as any);
+
+    expect(emitted).eql([
+      ['civ2-diplomacy:audience-due', setUp.ai, setUp.human],
+    ]);
+    expect(audiencesDue(setUp.dependencies, setUp.human)).eql([setUp.ai]);
+
+    // Talks the person opens aren't the audience.
+    await take(opened(setUp));
+
+    expect(audiencesDue(setUp.dependencies, setUp.human)).eql([setUp.ai]);
+
+    await take(new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry));
+
+    expect(audiencesDue(setUp.dependencies, setUp.human)).eql([]);
   });
 });

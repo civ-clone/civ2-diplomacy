@@ -1,6 +1,7 @@
 import {
   ATTITUDE_DRIFT_RULE,
   BORDER_INTRUDERS_RULE,
+  JOIN_WAR_AVAILABLE_RULE,
   SENATE_RULE,
   TREATY_BREAKING_RULE,
 } from '../RuleIds';
@@ -34,6 +35,7 @@ describe('civ2-diplomacy', (): void => {
       BORDER_INTRUDERS_RULE,
       TREATY_BREAKING_RULE,
       SENATE_RULE,
+      JOIN_WAR_AVAILABLE_RULE,
       'civ2-diplomacy:proposal/resolved/answer',
       'civ2-diplomacy:proposal/resolved/agenda',
       'civ2-diplomacy:declared-war/reputation',
