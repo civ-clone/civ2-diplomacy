@@ -1,12 +1,14 @@
 import {
   AGGRESSOR,
   AGGRESSOR_LONG,
+  AUDIENCE_DUE,
   CEASEFIRE_LINGERS,
   CHANGED_THIS_TURN,
   INCIDENT_OFFERED,
   NUCLEAR_THREAT,
   NUKED,
   RECENT_CONTACT,
+  WAR_END_CLEARS,
   WAR_THIS_TURN,
   clearBoth,
   hasFlag,
@@ -42,6 +44,8 @@ import {
   reputationCost,
   startingAttitude,
 } from '../formulas';
+import Alliance from '@civ-clone/base-diplomacy-declaration-alliance/Alliance';
+import Ceasefire from '@civ-clone/base-diplomacy-declaration-ceasefire/Ceasefire';
 import City from '@civ-clone/core-city/City';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Created from '@civ-clone/core-diplomacy/Rules/Interaction/Created';
@@ -58,6 +62,7 @@ import Engine from '@civ-clone/core-engine/Engine';
 import Expired from '@civ-clone/core-diplomacy/Rules/Declaration/Expired';
 import Interaction from '@civ-clone/core-diplomacy/Interaction';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
+import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import { TreatyLevel } from '@civ-clone/base-diplomacy/lib/treatyLevel';
@@ -84,6 +89,16 @@ const barbarian = (player: Player): boolean => {
  *  and when the one made earlier is a person, 5 × the level more, 10 to 75; 100 toward the barbarians. Here the order
  *  they joined the game stands for the order they were made. First contact is a change this turn
  *  (`TREATY_CHANGED_THIS_TURN`) and a recent contact. And an embassy (`Embassy`) makes contact.
+ *
+ * - `<prefix>:interaction/created/audiences-lapse`: a contact made afresh drops any audience either asked for under a
+ *   contact since lost (`AUDIENCE_DUE`), so an old one (a ceasefire's end, say) doesn't open when they meet again
+ *   (civ-clone/web-renderer#1863). Contact lost through `loseContact` clears it already.
+ * - `<prefix>:interaction/created/treaty-ends-war`: a ceasefire, peace or alliance made by any route, not only these
+ *   talks (base-diplomacy's `makePeace`, say), ends the war's bits both ways (`WAR_END_CLEARS`: the aggressor and a
+ *   sneak attack), as clearing `TREATY_WAR` does in the original, so a computer player doesn't end the next meeting
+ *   at once as if the other were still the aggressor (civ-clone/web-renderer#1083). War on an ally cancels the alliance
+ *   with a fresh `Peace` (`declared-war/ally`), so these bits are cleared there too, where the original's
+ *   `diplo_cancel_alliance` keeps them: they're never set between allies, so nothing is lost.
  */
 export const createdRules = (
   prefix: string,
@@ -128,6 +143,39 @@ export const createdRules = (
 
       attitudes.set(player, other, value, 'contact');
       attitudes.set(other, player, value, 'contact');
+    })
+  ),
+  new Created(
+    `${prefix}:interaction/created/audiences-lapse`,
+    new Criterion(
+      (interaction: Interaction): boolean => interaction instanceof Contact
+    ),
+    new Effect((interaction: Interaction): void => {
+      const [player, other] = interaction.players();
+
+      if (player === undefined || other === undefined || player === other) {
+        return;
+      }
+
+      clearBoth(dependencies, player, other, AUDIENCE_DUE);
+    })
+  ),
+  new Created(
+    `${prefix}:interaction/created/treaty-ends-war`,
+    new Criterion(
+      (interaction: Interaction): boolean =>
+        interaction instanceof Ceasefire ||
+        interaction instanceof Peace ||
+        interaction instanceof Alliance
+    ),
+    new Effect((interaction: Interaction): void => {
+      const [player, other] = interaction.players();
+
+      if (player === undefined || other === undefined || player === other) {
+        return;
+      }
+
+      clearBoth(dependencies, player, other, WAR_END_CLEARS);
     })
   ),
   new Created(

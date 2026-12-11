@@ -1,4 +1,5 @@
 import { AUDIENCE_DUE, clearFlag, hasFlag, setFlag } from './flags';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Dependencies from './Dependencies';
 import Engine from '@civ-clone/core-engine/Engine';
 import Player from '@civ-clone/core-player/Player';
@@ -25,7 +26,10 @@ export const audienceHeld = (
   person: Player
 ): void => clearFlag(dependencies, computer, person, AUDIENCE_DUE);
 
-/** The players still in the game that have asked for an audience with `person` and not yet had it. */
+/**
+ * The players still in the game, and in contact with `person`, that have asked for an audience with it and not yet had
+ *  it. One out of contact isn't offered: its mark is dropped if they meet again (civ-clone/web-renderer#1863).
+ */
 export const audiencesDue = (
   dependencies: Pick<Dependencies, 'interactionRegistry' | 'playerRegistry'>,
   person: Player
@@ -35,7 +39,10 @@ export const audiencesDue = (
     .filter(
       (computer: Player) =>
         computer !== person &&
-        hasFlag(dependencies, computer, person, AUDIENCE_DUE)
+        hasFlag(dependencies, computer, person, AUDIENCE_DUE) &&
+        dependencies.interactionRegistry
+          .getByPlayers(computer, person)
+          .some((interaction) => interaction instanceof Contact)
     );
 
 export default audiencesDue;
