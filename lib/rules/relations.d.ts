@@ -10,6 +10,14 @@ import Expired from '@civ-clone/core-diplomacy/Rules/Declaration/Expired';
  *  and when the one made earlier is a person, 5 × the level more, 10 to 75; 100 toward the barbarians. Here the order
  *  they joined the game stands for the order they were made. First contact is a change this turn
  *  (`TREATY_CHANGED_THIS_TURN`) and a recent contact. And an embassy (`Embassy`) makes contact.
+ *
+ * - `<prefix>:interaction/created/audiences-lapse`: a contact made afresh drops any audience either asked for under a
+ *   contact since lost (`AUDIENCE_DUE`), so an old one (a ceasefire's end, say) doesn't open when they meet again
+ *   (civ-clone/web-renderer#1863). Contact lost through `loseContact` clears it already.
+ * - `<prefix>:interaction/created/treaty-ends-war`: a ceasefire, peace or alliance made by any route, not only these
+ *   talks (base-diplomacy's `makePeace`, say), ends the war's bits both ways (`WAR_END_CLEARS`: the aggressor and a
+ *   sneak attack), as clearing `TREATY_WAR` does in the original, so a computer player doesn't end the next meeting
+ *   at once as if the other were still the aggressor (civ-clone/web-renderer#1083).
  */
 export declare const createdRules: (
   prefix: string,

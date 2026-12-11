@@ -7,6 +7,7 @@ import {
   FIGHTING,
   HOSTILE_INTENT,
   RECENT_CONTACT,
+  SNEAK_ATTACK,
   WITHDRAWAL_DEMANDED,
   clearBoth,
   flagsOf,
@@ -67,6 +68,7 @@ import {
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import readers from '../lib/readers';
 import audiencesDue from '../lib/audiences';
+import callForHelp from '../lib/callForHelp';
 import senateIntervenes from '@civ-clone/base-government-senate/lib/senate';
 
 const metAll = (
@@ -327,6 +329,42 @@ describe('treaties', (): void => {
       'diplomacy:declaration-expired'
     );
   });
+});
+
+describe('treaties made outside the talks (civ-clone/web-renderer#1083)', (): void => {
+  (
+    [
+      ['a peace', makePeace],
+      ['a ceasefire', makeCeasefire],
+      ['an alliance', makeAlliance],
+    ] as [string, typeof makePeace][]
+  ).forEach(([name, make]) =>
+    it(`end the war's marks both ways with ${name}, as signing one in the talks does`, (): void => {
+      const setUp = metAll([{ human: true }, {}]),
+        [person, computer] = setUp.players;
+
+      declareWarQuietly(setUp.dependencies, person, computer);
+      setBoth(
+        setUp.dependencies,
+        person,
+        computer,
+        AGGRESSOR | SNEAK_ATTACK | HOSTILE_INTENT
+      );
+
+      make(setUp.dependencies, person, computer);
+
+      [
+        [person, computer],
+        [computer, person],
+      ].forEach(([holder, toward]) => {
+        expect(hasFlag(setUp.dependencies, holder, toward, AGGRESSOR)).false;
+        expect(hasFlag(setUp.dependencies, holder, toward, SNEAK_ATTACK)).false;
+        // Only the war's: the rest is the talks' to clear when they sign.
+        expect(hasFlag(setUp.dependencies, holder, toward, HOSTILE_INTENT))
+          .true;
+      });
+    })
+  );
 });
 
 describe('border incidents', (): void => {
@@ -804,6 +842,41 @@ describe('computer players meeting', (): void => {
     expect(atWar(setUp.dependencies, one, two)).true;
     expect(held.map((vendetta) => vendetta.active())).eql([false, false]);
     expect(hasFlag(setUp.dependencies, one, two, AGGRESSOR)).true;
+  });
+
+  it('call a person allied with the one that is not safe to its war, at an audience (`diplo_civs_meet_war`, `:6050`; civ-clone/web-renderer#1863)', (): void => {
+    const setUp = position([
+        { units: [{ on: 0, attack: 9, defence: 9 }] },
+        { units: [{ on: 0, attack: 1, defence: 1 }] },
+        { human: true },
+      ]),
+      [strong, weak, person] = setUp.players,
+      emitted: unknown[][] = [];
+
+    [strong, weak].forEach((computer) =>
+      makeContact(
+        setUp.interactionRegistry,
+        computer,
+        person,
+        setUp.ruleRegistry
+      )
+    );
+    makeAlliance(setUp.dependencies, weak, person);
+
+    // The strong one has the bomb, so the weak one isn't safe from it.
+    civsMeet(setUp.dependencies, strong, weak, {
+      random: () => 0,
+      nuclear: (player: Player) => (player === strong ? 1 : 0),
+      republican: () => false,
+      engine: { emit: (...args: unknown[]) => emitted.push(args) } as any,
+    });
+
+    expect(atWar(setUp.dependencies, strong, weak)).true;
+    // The one safe from the other calls nobody.
+    expect(callForHelp(setUp.dependencies, weak, person)).equal(strong);
+    expect(callForHelp(setUp.dependencies, strong, person)).equal(null);
+    expect(audiencesDue(setUp.dependencies, person)).eql([weak]);
+    expect(emitted).deep.include(['civ2-diplomacy:audience-due', weak, person]);
   });
 });
 

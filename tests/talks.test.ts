@@ -18,9 +18,11 @@ import position, {
   take,
 } from './lib/position';
 import {
+  AUDIENCE_DUE,
   TURN_BITS,
   WITHDRAWAL_DEMANDED,
   clearBoth,
+  hasFlag,
   setFlag,
 } from '../lib/flags';
 import { begin, meetingOf } from '../lib/talks';
@@ -815,6 +817,31 @@ describe('audiences asked for', (): void => {
 
     await take(new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry));
 
+    expect(audiencesDue(setUp.dependencies, setUp.human)).eql([]);
+  });
+
+  it("aren't offered out of contact, and are dropped when the two meet again, however the contact was lost (civ-clone/web-renderer#1863)", (): void => {
+    const setUp = meet({}, {}, 'peace', 40);
+
+    askAudience(setUp.dependencies, setUp.ai, setUp.human, null);
+
+    // Lost some way other than `loseContact`, which drops the mark itself.
+    setUp.interactionRegistry
+      .getByPlayers(setUp.ai, setUp.human)
+      .filter((interaction) => interaction instanceof Contact)
+      .forEach((contact) => setUp.interactionRegistry.unregister(contact));
+
+    expect(audiencesDue(setUp.dependencies, setUp.human)).eql([]);
+
+    makeContact(
+      setUp.interactionRegistry,
+      setUp.ai,
+      setUp.human,
+      setUp.ruleRegistry
+    );
+
+    expect(hasFlag(setUp.dependencies, setUp.ai, setUp.human, AUDIENCE_DUE))
+      .false;
     expect(audiencesDue(setUp.dependencies, setUp.human)).eql([]);
   });
 

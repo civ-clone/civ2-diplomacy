@@ -18,7 +18,10 @@ export declare const audienceHeld: (
   computer: Player,
   person: Player
 ) => void;
-/** The players still in the game that have asked for an audience with `person` and not yet had it. */
+/**
+ * The players still in the game, and in contact with `person`, that have asked for an audience with it and not yet had
+ *  it. One out of contact isn't offered: its mark is dropped if they meet again (civ-clone/web-renderer#1863).
+ */
 export declare const audiencesDue: (
   dependencies: Pick<Dependencies, 'interactionRegistry' | 'playerRegistry'>,
   person: Player
