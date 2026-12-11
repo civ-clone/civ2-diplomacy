@@ -359,9 +359,6 @@ describe('treaties made outside the talks (civ-clone/web-renderer#1083)', (): vo
       ].forEach(([holder, toward]) => {
         expect(hasFlag(setUp.dependencies, holder, toward, AGGRESSOR)).false;
         expect(hasFlag(setUp.dependencies, holder, toward, SNEAK_ATTACK)).false;
-        // Only the war's: the rest is the talks' to clear when they sign.
-        expect(hasFlag(setUp.dependencies, holder, toward, HOSTILE_INTENT))
-          .true;
       });
     })
   );

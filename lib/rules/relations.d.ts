@@ -17,7 +17,9 @@ import Expired from '@civ-clone/core-diplomacy/Rules/Declaration/Expired';
  * - `<prefix>:interaction/created/treaty-ends-war`: a ceasefire, peace or alliance made by any route, not only these
  *   talks (base-diplomacy's `makePeace`, say), ends the war's bits both ways (`WAR_END_CLEARS`: the aggressor and a
  *   sneak attack), as clearing `TREATY_WAR` does in the original, so a computer player doesn't end the next meeting
- *   at once as if the other were still the aggressor (civ-clone/web-renderer#1083).
+ *   at once as if the other were still the aggressor (civ-clone/web-renderer#1083). War on an ally cancels the alliance
+ *   with a fresh `Peace` (`declared-war/ally`), so these bits are cleared there too, where the original's
+ *   `diplo_cancel_alliance` keeps them: they're never set between allies, so nothing is lost.
  */
 export declare const createdRules: (
   prefix: string,
