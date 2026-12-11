@@ -16,8 +16,8 @@ export declare const DIALOGUE: {
   howdy: string;
   howdyPeace: string;
   howdyAlly: string;
-  doody: string;
-  doodyAlly: string;
+  impatient: string;
+  impatientAlly: string;
   attitude: string;
   attitudePeace: string;
   attitudeAlly: string;

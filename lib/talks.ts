@@ -134,7 +134,7 @@ export const DIALOGUE = {
   greeting: 'civ2.greeting',
   greetingVendetta: 'civ2.greeting-vendetta',
   // Its welcome once any treaty it offers is settled (`diplo_meet_greet`): at talks it leads, `WELCOME`, `WELCOMEPEACE`
-  //  or `WELCOMEALLY`; at talks the person opens, `HOWDY…`, or `DOODY…` once it has been asked twice before; after a
+  //  or `WELCOMEALLY`; at talks the person opens, `HOWDY…`, or `DOODY…` (impatient) once it has been asked twice before; after a
   //  demand of tribute not paid, `ATTITUDE…` instead.
   welcome: 'civ2.welcome',
   welcomePeace: 'civ2.welcome-peace',
@@ -142,8 +142,8 @@ export const DIALOGUE = {
   howdy: 'civ2.howdy',
   howdyPeace: 'civ2.howdy-peace',
   howdyAlly: 'civ2.howdy-ally',
-  doody: 'civ2.doody',
-  doodyAlly: 'civ2.doody-ally',
+  impatient: 'civ2.impatient',
+  impatientAlly: 'civ2.impatient-ally',
   attitude: 'civ2.attitude',
   attitudePeace: 'civ2.attitude-peace',
   attitudeAlly: 'civ2.attitude-ally',
@@ -1025,7 +1025,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         : DIALOGUE.howdy;
     }
 
-    return alliance ? DIALOGUE.doodyAlly : DIALOGUE.doody;
+    return alliance ? DIALOGUE.impatientAlly : DIALOGUE.impatient;
   };
 
   // `propose`, as the agenda has set it so far.
