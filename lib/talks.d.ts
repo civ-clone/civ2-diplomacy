@@ -10,6 +10,17 @@ import Player from '@civ-clone/core-player/Player';
 export declare const DIALOGUE: {
   greeting: string;
   greetingVendetta: string;
+  welcome: string;
+  welcomePeace: string;
+  welcomeAlly: string;
+  howdy: string;
+  howdyPeace: string;
+  howdyAlly: string;
+  doody: string;
+  doodyAlly: string;
+  attitude: string;
+  attitudePeace: string;
+  attitudeAlly: string;
   allyDismissed: string;
   war: string;
   warContinues: string;
@@ -32,6 +43,7 @@ export declare const AGENDA: {
   alliance: number;
   ceasefire: number;
   peace: number;
+  welcome: number;
   done: number;
 };
 export interface Sides {

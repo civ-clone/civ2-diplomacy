@@ -133,6 +133,20 @@ export const DIALOGUE = {
   //  and one of four at random), followed by `.0` to `.3`.
   greeting: 'civ2.greeting',
   greetingVendetta: 'civ2.greeting-vendetta',
+  // Its welcome once any treaty it offers is settled (`diplo_meet_greet`): at talks it leads, `WELCOME`, `WELCOMEPEACE`
+  //  or `WELCOMEALLY`; at talks the person opens, `HOWDY…`, or `DOODY…` once it has been asked twice before; after a
+  //  demand of tribute not paid, `ATTITUDE…` instead.
+  welcome: 'civ2.welcome',
+  welcomePeace: 'civ2.welcome-peace',
+  welcomeAlly: 'civ2.welcome-ally',
+  howdy: 'civ2.howdy',
+  howdyPeace: 'civ2.howdy-peace',
+  howdyAlly: 'civ2.howdy-ally',
+  doody: 'civ2.doody',
+  doodyAlly: 'civ2.doody-ally',
+  attitude: 'civ2.attitude',
+  attitudePeace: 'civ2.attitude-peace',
+  attitudeAlly: 'civ2.attitude-ally',
   // It cancels the alliance with an ally that didn't pay (`diplo_meet_ally_dismissed`).
   allyDismissed: 'civ2.ally-dismissed',
   // It declares war: a threat, a refused demand.
@@ -176,7 +190,9 @@ export const AGENDA = {
   alliance: 8,
   ceasefire: 9,
   peace: 10,
-  done: 11,
+  // `diplo_meet_greet`, once no treaty was made.
+  welcome: 11,
+  done: 12,
 };
 
 export interface Sides {
@@ -967,9 +983,49 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       if (item === AGENDA.peace && offersPeace(meeting)) {
         return tag(new OfferPeace(computer, negotiation, ruleRegistry), item);
       }
+
+      // Its welcome, unless a treaty was made (`diplo_meet_greet`, `:3668-3755`; the original denounces a notorious
+      //  person then, which this doesn't yet).
+      if (item === AGENDA.welcome && !meeting.treatyMade) {
+        return tag(say(computer, welcomeOf(meeting), negotiation), item);
+      }
     }
 
     return null;
+  };
+
+  // Which welcome `diplo_meet_greet` says (`:3668-3755`).
+  const welcomeOf = (meeting: Meeting): string => {
+    const { computer, person, computerLed } = meeting.sides,
+      alliance = allied(dependencies, computer, person),
+      peace = atPeace(dependencies, computer, person);
+
+    if (meeting.tribute === 999 && !meeting.paid) {
+      return alliance
+        ? DIALOGUE.attitudeAlly
+        : peace ||
+          treaty(dependencies, computer, person) === TreatyLevel.Ceasefire
+        ? DIALOGUE.attitudePeace
+        : DIALOGUE.attitude;
+    }
+
+    if (computerLed) {
+      return alliance
+        ? DIALOGUE.welcomeAlly
+        : peace
+        ? DIALOGUE.welcomePeace
+        : DIALOGUE.welcome;
+    }
+
+    if (patienceOf(meeting.sides).spent() < 2) {
+      return alliance
+        ? DIALOGUE.howdyAlly
+        : peace
+        ? DIALOGUE.howdyPeace
+        : DIALOGUE.howdy;
+    }
+
+    return alliance ? DIALOGUE.doodyAlly : DIALOGUE.doody;
   };
 
   // `propose`, as the agenda has set it so far.
@@ -2351,13 +2407,13 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       return null;
     }
 
-    // Its emissary received, it greets the person before anything else (`diplo_greet_emissary`), so even an audience
-    //  with nothing on its agenda says something (civ-clone/web-renderer#1938).
+    // An audience received, by either side, it greets the person before anything else (`diplo_greet_emissary`, which
+    //  the original reaches at talks the person opens too, `:3829-3835`), so even an audience with nothing on its
+    //  agenda says something (civ-clone/web-renderer#1938).
     if (
-      computerLed &&
       action instanceof Accept &&
-      action.by() === person &&
-      action.proposal() instanceof Initiate
+      action.proposal() instanceof Initiate &&
+      action.by() !== action.proposal().by()
     ) {
       return say(
         computer,
