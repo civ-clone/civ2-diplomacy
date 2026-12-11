@@ -8,6 +8,19 @@ import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 /** The dialogue keys the computer player says. The words are the renderer's. */
 export declare const DIALOGUE: {
+  greeting: string;
+  greetingVendetta: string;
+  welcome: string;
+  welcomePeace: string;
+  welcomeAlly: string;
+  howdy: string;
+  howdyPeace: string;
+  howdyAlly: string;
+  impatient: string;
+  impatientAlly: string;
+  attitude: string;
+  attitudePeace: string;
+  attitudeAlly: string;
   allyDismissed: string;
   war: string;
   warContinues: string;
@@ -22,6 +35,7 @@ export declare const AGENDA: {
   callForHelp: number;
   violators: number;
   exchange: number;
+  afraid: number;
   warOnTarget: number;
   tribute: number;
   tech: number;
@@ -30,6 +44,7 @@ export declare const AGENDA: {
   alliance: number;
   ceasefire: number;
   peace: number;
+  welcome: number;
   done: number;
 };
 export interface Sides {
