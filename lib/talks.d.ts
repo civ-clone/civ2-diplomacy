@@ -35,6 +35,7 @@ export declare const AGENDA: {
   callForHelp: number;
   violators: number;
   exchange: number;
+  afraid: number;
   warOnTarget: number;
   tribute: number;
   tech: number;

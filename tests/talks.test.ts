@@ -469,12 +469,18 @@ describe('talks', (): void => {
 
   it('welcomes the person once its agenda is done, then hands over the menu (`diplo_meet_greet`, #1938)', async (): Promise<void> => {
     // The computer player's lines until the menu is the person's, its offers declined and its words acknowledged.
-    const welcome = async (computerLed: boolean): Promise<string[]> => {
-      const setUp = meet({}, {}, 'peace', 40),
+    const welcome = async (
+      computerLed: boolean,
+      treaty: 'peace' | 'alliance' = 'peace',
+      spent = 0
+    ): Promise<string[]> => {
+      const setUp = meet({}, {}, treaty, 40),
         negotiation = computerLed
           ? new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry)
           : opened(setUp),
         said: string[] = [];
+
+      patience(setUp.dependencies, setUp.ai, setUp.human).spend(spent);
 
       await take(negotiation);
       await take(negotiation, named('Accept'));
@@ -506,8 +512,6 @@ describe('talks', (): void => {
         }
       }
 
-      expect(negotiation.terminated()).false;
-
       return said;
     };
 
@@ -515,9 +519,23 @@ describe('talks', (): void => {
       asked = await welcome(false);
 
     expect(led[0]).match(/^civ2\.greeting\.[0-3]$/);
-    expect(led[led.length - 1]).equal('civ2.welcome-peace');
+    expect(led.slice(1)).eql(['civ2.welcome-peace']);
     expect(asked[0]).match(/^civ2\.greeting\.[0-3]$/);
-    expect(asked[asked.length - 1]).equal('civ2.howdy-peace');
+    expect(asked.slice(1)).eql(['civ2.howdy-peace']);
+    expect((await welcome(true, 'alliance')).slice(1)).eql([
+      'civ2.welcome-ally',
+    ]);
+    expect((await welcome(false, 'alliance')).slice(1)).eql([
+      'civ2.howdy-ally',
+    ]);
+    // Asked twice already, it is impatient.
+    expect((await welcome(false, 'peace', 1)).slice(1)).eql([
+      'civ2.howdy-peace',
+    ]);
+    expect((await welcome(false, 'peace', 2)).slice(1)).eql(['civ2.impatient']);
+    expect((await welcome(false, 'alliance', 2)).slice(1)).eql([
+      'civ2.impatient-ally',
+    ]);
   });
 
   it("opens its own audience at war with a ceasefire, which a person's Senate forces it to accept", async (): Promise<void> => {
@@ -725,6 +743,33 @@ describe('talks', (): void => {
     // Its greeting, acknowledged (#1938).
     await take(negotiation);
     await take(negotiation, named('Acknowledge'));
+
+    expect(kinds(negotiation)).eql(['Terminate']);
+  });
+
+  it('says no more after an exchange declined when afraid and at peace, at its own audience (`:3890-3892`)', async (): Promise<void> => {
+    const setUp = meet(
+        {
+          advances: [Wheel],
+          units: [{ on: 0, attack: 8, defence: 1 }],
+        },
+        {
+          advances: [Bronze],
+          cities: [0, 0],
+          units: [{ on: 0, attack: 0, defence: 1 }],
+        },
+        'peace',
+        30
+      ),
+      negotiation = new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry);
+
+    await take(negotiation);
+    await take(negotiation, named('Accept'));
+    await take(negotiation);
+    await take(negotiation, named('Acknowledge'));
+    expect(kinds(negotiation)).eql(['ExchangeKnowledge']);
+    await take(negotiation);
+    await take(negotiation, named('Decline'));
 
     expect(kinds(negotiation)).eql(['Terminate']);
   });

@@ -134,8 +134,9 @@ export const DIALOGUE = {
   greeting: 'civ2.greeting',
   greetingVendetta: 'civ2.greeting-vendetta',
   // Its welcome once any treaty it offers is settled (`diplo_meet_greet`): at talks it leads, `WELCOME`, `WELCOMEPEACE`
-  //  or `WELCOMEALLY`; at talks the person opens, `HOWDY…`, or `DOODY…` (impatient) once it has been asked twice before; after a
-  //  demand of tribute not paid, `ATTITUDE…` instead.
+  //  or `WELCOMEALLY`; at talks the person opens, `HOWDY…`, or `DOODY…` (impatient) once its patience is spent 2 or more
+  //  (`diplo_request_count`); after a demand of tribute not paid, `ATTITUDE…` instead. The original's adverb by fear,
+  //  strength and reputation (`%STRING1`) isn't modelled.
   welcome: 'civ2.welcome',
   welcomePeace: 'civ2.welcome-peace',
   welcomeAlly: 'civ2.welcome-ally',
@@ -182,17 +183,19 @@ export const AGENDA = {
   // `diplo_review_violators`, waiting for this audience.
   violators: 1,
   exchange: 2,
-  warOnTarget: 3,
-  tribute: 4,
-  tech: 5,
-  dismissal: 6,
-  threat: 7,
-  alliance: 8,
-  ceasefire: 9,
-  peace: 10,
+  // Afraid at its own audience, it ends the meeting after the exchange (`:3890-3892`).
+  afraid: 3,
+  warOnTarget: 4,
+  tribute: 5,
+  tech: 6,
+  dismissal: 7,
+  threat: 8,
+  alliance: 9,
+  ceasefire: 10,
+  peace: 11,
   // `diplo_meet_greet`, once no treaty was made.
-  welcome: 11,
-  done: 12,
+  welcome: 12,
+  done: 13,
 };
 
 export interface Sides {
@@ -807,21 +810,18 @@ export const talks = ({ dependencies, random }: TalksRules) => {
             item
           );
         }
+      }
 
-        // A peaceful computer player of its own accord, afraid, says no more (`:3890-3892`).
-        if (
-          !meeting.aggressive &&
-          computerLed &&
-          hasTreatyLevel(
-            dependencies,
-            computer,
-            person,
-            TreatyLevel.Ceasefire
-          ) &&
-          meeting.fear > 2
-        ) {
-          return end();
-        }
+      // A peaceful computer player of its own accord, afraid, says no more once its exchange is done, whatever became
+      //  of it (`:3890-3892`).
+      if (
+        item === AGENDA.afraid &&
+        !meeting.aggressive &&
+        computerLed &&
+        hasTreatyLevel(dependencies, computer, person, TreatyLevel.Ceasefire) &&
+        meeting.fear > 2
+      ) {
+        return end();
       }
 
       if (item === AGENDA.warOnTarget) {
