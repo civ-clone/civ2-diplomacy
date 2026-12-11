@@ -26,6 +26,9 @@ import {
   setFlag,
 } from '../lib/flags';
 import { begin, meetingOf } from '../lib/talks';
+import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
+import Never from '@civ-clone/core-diplomacy/Expiries/Never';
+import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
 import audiencesDue, { askAudience } from '../lib/audiences';
 import { loseContact } from '../lib/rules/turnStart';
 import callForHelp, { callAlly } from '../lib/callForHelp';
@@ -432,6 +435,38 @@ describe('talks', (): void => {
     expect(attitude(setUp.dependencies).get(setUp.ai, setUp.human)).equal(28);
   });
 
+  it('greets the person once its emissary is received, by whether it holds a vendetta (`diplo_greet_emissary`, #1938)', async (): Promise<void> => {
+    const greeting = async (vendetta: boolean): Promise<string> => {
+      const setUp = meet({}, {}, 'peace', 40),
+        negotiation = new Negotiation(
+          setUp.ai,
+          setUp.human,
+          setUp.ruleRegistry
+        );
+
+      if (vendetta) {
+        setUp.interactionRegistry.register(
+          new Vendetta(setUp.ai, setUp.human, new Never(), setUp.ruleRegistry)
+        );
+      }
+
+      await take(negotiation);
+      await take(negotiation, named('Accept'));
+      await take(negotiation);
+
+      const said = negotiation.lastInteraction();
+
+      expect(said).instanceOf(Dialogue);
+      expect(said!.by()).equal(setUp.ai);
+      expect(kinds(negotiation)).eql(['Acknowledge']);
+
+      return (said as Dialogue).key();
+    };
+
+    expect(await greeting(false)).match(/^civ2\.greeting\.[0-3]$/);
+    expect(await greeting(true)).match(/^civ2\.greeting-vendetta\.[0-3]$/);
+  });
+
   it("opens its own audience at war with a ceasefire, which a person's Senate forces it to accept", async (): Promise<void> => {
     const setUp = meet({ government: 'democracy' }, {}, 'war', 40),
       negotiation = new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry);
@@ -442,6 +477,9 @@ describe('talks', (): void => {
 
     await take(negotiation);
     await take(negotiation, named('Accept'));
+    // Its greeting, acknowledged (#1938).
+    await take(negotiation);
+    await take(negotiation, named('Acknowledge'));
 
     expect(kinds(negotiation)).eql(['OfferCeasefire']);
     await take(negotiation);
@@ -454,6 +492,9 @@ describe('talks', (): void => {
 
     await take(negotiation);
     await take(negotiation, named('Accept'));
+    // Its greeting, acknowledged (#1938).
+    await take(negotiation);
+    await take(negotiation, named('Acknowledge'));
     await take(negotiation);
     await take(negotiation, named('Decline'));
 
@@ -628,6 +669,9 @@ describe('talks', (): void => {
 
     await take(negotiation);
     await take(negotiation, named('Accept'));
+    // Its greeting, acknowledged (#1938).
+    await take(negotiation);
+    await take(negotiation, named('Acknowledge'));
 
     expect(kinds(negotiation)).eql(['Terminate']);
   });
@@ -702,6 +746,9 @@ describe('talks', (): void => {
 
     await take(negotiation);
     await take(negotiation, named('Accept'));
+    // Its greeting, acknowledged (#1938).
+    await take(negotiation);
+    await take(negotiation, named('Acknowledge'));
     expect(kinds(negotiation)).eql(['DemandWithdrawal']);
     await take(negotiation);
     await take(negotiation, named('Decline'));
@@ -724,6 +771,9 @@ describe('talks', (): void => {
 
     await take(negotiation);
     await take(negotiation, named('Accept'));
+    // Its greeting, acknowledged (#1938).
+    await take(negotiation);
+    await take(negotiation, named('Acknowledge'));
     expect(kinds(negotiation)).eql(['JoinWar']);
     await take(negotiation);
     await take(negotiation, named('Decline'));
@@ -781,6 +831,9 @@ describe('talks', (): void => {
 
     await take(negotiation);
     await take(negotiation, named('Accept'));
+    // Its greeting, acknowledged (#1938).
+    await take(negotiation);
+    await take(negotiation, named('Acknowledge'));
     expect(kinds(negotiation)).eql(['JoinWar']);
     await take(negotiation);
     await take(negotiation, named('Decline'));

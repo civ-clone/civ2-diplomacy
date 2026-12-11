@@ -129,6 +129,10 @@ import { unitTerms } from './units';
 
 /** The dialogue keys the computer player says. The words are the renderer's. */
 export const DIALOGUE = {
+  // Received, its emissary greets the person (`diplo_greet_emissary`: `GREETINGS0`, or `GREETINGS1` with a vendetta,
+  //  and one of four at random), followed by `.0` to `.3`.
+  greeting: 'civ2.greeting',
+  greetingVendetta: 'civ2.greeting-vendetta',
   // It cancels the alliance with an ally that didn't pay (`diplo_meet_ally_dismissed`).
   allyDismissed: 'civ2.ally-dismissed',
   // It declares war: a threat, a refused demand.
@@ -2345,6 +2349,25 @@ export const talks = ({ dependencies, random }: TalksRules) => {
 
     if (!begun) {
       return null;
+    }
+
+    // Its emissary received, it greets the person before anything else (`diplo_greet_emissary`), so even an audience
+    //  with nothing on its agenda says something (civ-clone/web-renderer#1938).
+    if (
+      computerLed &&
+      action instanceof Accept &&
+      action.by() === person &&
+      action.proposal() instanceof Initiate
+    ) {
+      return say(
+        computer,
+        `${
+          vendetta(dependencies, computer, person)
+            ? DIALOGUE.greetingVendetta
+            : DIALOGUE.greeting
+        }.${roll(() => drawn(negotiation, 'greeting', random), 4)}`,
+        negotiation
+      );
     }
 
     // An exchange accepted is offered again, as the original's loop does.

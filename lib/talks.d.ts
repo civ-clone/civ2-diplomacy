@@ -8,6 +8,8 @@ import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 /** The dialogue keys the computer player says. The words are the renderer's. */
 export declare const DIALOGUE: {
+  greeting: string;
+  greetingVendetta: string;
   allyDismissed: string;
   war: string;
   warContinues: string;
