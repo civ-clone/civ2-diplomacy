@@ -2293,6 +2293,15 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       return true;
     }
 
+    // Its aggression held back by the person's Great Wall or United Nations, it sends its emissary to curse them
+    //  (`:3884-3894`; the curse itself isn't said here).
+    if (
+      meeting.evaluation.suppressedAggression &&
+      !allied(dependencies, meeting.sides.computer, meeting.sides.person)
+    ) {
+      return true;
+    }
+
     return meeting.noContact;
   };
 

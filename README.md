@@ -9,7 +9,8 @@ A meeting between a computer player and a person, whoever opens it (`Negotiation
 
 - **The audience.** A person is turned away on a turn war was declared between them, or when the computer player's
   patience is spent and they've met this turn. A computer player's own audience, as it opens, ends any ceasefire
-  between them (it is re-granted only if the talks make one) and resets its patience. It sends its emissary only when
+  between them (it is re-granted only if the talks make one; if nothing takes its place, `:ceasefire-expired` says so
+  as the talks end) and resets its patience. It sends its emissary only when
   it has business (its agenda has something to offer, demand or say) or the two have had no contact; otherwise it ends
   the talks before the person sees anything, and the audience still counts as held.
 - **The greeting.** Received, its emissary greets the person, then speaks of its nuclear weapons if it has any, and of

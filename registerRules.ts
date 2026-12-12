@@ -89,7 +89,7 @@ export const getRules = (
     ...resolvedRules(PREFIX, dependencies, game.engine, random),
     ...attitudeRules(PREFIX, dependencies),
     ...dialogueRules(PREFIX, dependencies, game.engine, random),
-    ...terminatedRules(PREFIX, dependencies, meeting),
+    ...terminatedRules(PREFIX, dependencies, meeting, game.engine),
     ...baseDetonatedRules(PREFIX, dependencies),
     ...detonatedRules(PREFIX, dependencies),
     ...createdRules(PREFIX, dependencies, random),

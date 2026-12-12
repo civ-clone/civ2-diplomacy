@@ -44,6 +44,7 @@ import {
   knows,
   level,
   rank,
+  treaty,
 } from '../standing';
 import {
   declareWarFor,
@@ -59,6 +60,7 @@ import {
 } from '../effects';
 import { attitude, endTalks, reputation } from '../relations';
 import { demandAttitude, goldAttitudeValue } from '../formulas';
+import { TreatyLevel } from '@civ-clone/base-diplomacy/lib/treatyLevel';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import Accepted from '@civ-clone/core-diplomacy/Rules/Proposal/Accepted';
 import Acknowledge from '@civ-clone/core-diplomacy/Proposal/Acknowledge';
@@ -1484,13 +1486,16 @@ export const dialogueRules = (
 /**
  * The end of talks between a computer player and a person (`Terminated`, `diplomacy.cpp:4082-4120`): incidents are
  *  answered; a computer player that meant war keeps its hostile intent, one that didn't loses it; patience: 1 more
- *  unless the person left, up to the limit (and 1 more) after a concession or with a city held; on Chieftain the
- *  person is given an embassy if they aren't at war and it knows Writing.
+ *  unless the person left, up to the limit (and 1 more) after a concession or with a city held; a ceasefire the
+ *  meeting ended without a treaty in its place is told (`str_ceaseexpire`, `:4053-4058`), as its own audience ends one
+ *  even when it has nothing to say (civ-clone/web-renderer#1940); on Chieftain the person is given an embassy if they
+ *  aren't at war and it knows Writing.
  */
 export const terminatedRules = (
   prefix: string,
   dependencies: Dependencies,
-  talks: Talks
+  talks: Talks,
+  engine: Pick<Engine, 'emit'> | null = null
 ): Terminated[] => [
   new Terminated(
     `${prefix}:negotiation/terminated/talks`,
@@ -1545,7 +1550,8 @@ export const terminatedRules = (
         // A city held: hostile only while aggressive (`:3912-3922`).
         hostile = meeting.hostile && meeting.aggressive;
 
-      if (received) {
+      // Its own audience counts whether or not its emissary was sent or received (`if (!ended)`, `:4043`).
+      if (received || meeting.sides.computerLed) {
         if (!left && !answerEnded) {
           kept.spend(1);
         }
@@ -1557,6 +1563,13 @@ export const terminatedRules = (
             kept.spend(target - kept.spent());
           }
         }
+      }
+
+      if (
+        meeting.hadCeasefire &&
+        treaty(dependencies, computer, person) === TreatyLevel.Contact
+      ) {
+        engine?.emit('civ2-diplomacy:ceasefire-expired', computer, person);
       }
 
       if (

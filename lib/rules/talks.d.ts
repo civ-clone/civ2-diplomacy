@@ -97,11 +97,14 @@ export declare const dialogueRules: (
 /**
  * The end of talks between a computer player and a person (`Terminated`, `diplomacy.cpp:4082-4120`): incidents are
  *  answered; a computer player that meant war keeps its hostile intent, one that didn't loses it; patience: 1 more
- *  unless the person left, up to the limit (and 1 more) after a concession or with a city held; on Chieftain the
- *  person is given an embassy if they aren't at war and it knows Writing.
+ *  unless the person left, up to the limit (and 1 more) after a concession or with a city held; a ceasefire the
+ *  meeting ended without a treaty in its place is told (`str_ceaseexpire`, `:4053-4058`), as its own audience ends one
+ *  even when it has nothing to say (civ-clone/web-renderer#1940); on Chieftain the person is given an embassy if they
+ *  aren't at war and it knows Writing.
  */
 export declare const terminatedRules: (
   prefix: string,
   dependencies: Dependencies,
-  talks: Talks
+  talks: Talks,
+  engine?: Pick<Engine, 'emit'> | null
 ) => Terminated[];

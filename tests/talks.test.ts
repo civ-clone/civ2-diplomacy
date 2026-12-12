@@ -600,6 +600,15 @@ describe('talks', (): void => {
       TreatyLevel.Contact
     );
     expect(kinds(negotiation)).eql(['Terminate']);
+
+    // Ended with nothing said, the person is still told the ceasefire is over (`str_ceaseexpire`, `:4053-4058`).
+    await take(negotiation);
+
+    expect(
+      setUp.emitted.filter(
+        ([event]) => event === 'civ2-diplomacy:ceasefire-expired'
+      )
+    ).eql([['civ2-diplomacy:ceasefire-expired', setUp.ai, setUp.human]]);
   });
 
   it('refuses an audience on the turn war was declared', async (): Promise<void> => {
@@ -1142,6 +1151,14 @@ describe('what the computer player says, as the original has it', (): void => {
     expect(betrayed.said.filter((key) => key.startsWith('civ2.welcome'))).eql(
       []
     );
+
+    // At talks the person opens, it denounces them too, unless it holds a vendetta against them.
+    expect((await denounced(-2, { computerLed: false })).about).not.equal(null);
+    expect(
+      (await denounced(-2, { computerLed: false, vendetta: true })).about
+    ).equal(null);
+    // Its own audience denounces them whatever it holds against them.
+    expect((await denounced(-2, { vendetta: true })).about).not.equal(null);
 
     // Nothing betrayed: nothing said in the welcome's place.
     const clean = await denounced(0);

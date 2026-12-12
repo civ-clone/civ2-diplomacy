@@ -53,7 +53,7 @@ const getRules = (dependencies, game) => {
         ...(0, talks_1.resolvedRules)(exports.PREFIX, dependencies, game.engine, random),
         ...(0, talks_1.attitudeRules)(exports.PREFIX, dependencies),
         ...(0, talks_1.dialogueRules)(exports.PREFIX, dependencies, game.engine, random),
-        ...(0, talks_1.terminatedRules)(exports.PREFIX, dependencies, meeting),
+        ...(0, talks_1.terminatedRules)(exports.PREFIX, dependencies, meeting, game.engine),
         ...(0, detonated_1.default)(exports.PREFIX, dependencies),
         ...(0, relations_1.detonatedRules)(exports.PREFIX, dependencies),
         ...(0, relations_1.createdRules)(exports.PREFIX, dependencies, random),
