@@ -34,7 +34,8 @@ export interface Intrusion {
  *  radius, out of a city, on a square whose first unit is `intruder`'s. Each military unit counts (settlers,
  *  diplomats and trade units don't), once (`UNITF_BORDER_INTRUDER`); a unit warned before (`UNITF_BORDER_WARNED`,
  *  saved: `lib/border`) is a repeat offence, as is a city with more than 3. Allies don't count. With `everySquare`
- *  false (the original, B4) only the first such square of each city is looked at.
+ *  false (the original, B4) only the first such square of each city is looked at. In a game with borders
+ *  (core-territory, the Culture add-on), a city's squares are the ones it holds rather than its radius.
  */
 export declare const borderIntruders: (
   dependencies: Dependencies,

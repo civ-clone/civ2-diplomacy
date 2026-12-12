@@ -1,3 +1,4 @@
+import { heldBy } from '@civ-clone/core-territory/TileOwner';
 import {
   AGGRESSOR,
   AGGRESSOR_LONG,
@@ -201,7 +202,8 @@ export interface Intrusion {
  *  radius, out of a city, on a square whose first unit is `intruder`'s. Each military unit counts (settlers,
  *  diplomats and trade units don't), once (`UNITF_BORDER_INTRUDER`); a unit warned before (`UNITF_BORDER_WARNED`,
  *  saved: `lib/border`) is a repeat offence, as is a city with more than 3. Allies don't count. With `everySquare`
- *  false (the original, B4) only the first such square of each city is looked at.
+ *  false (the original, B4) only the first such square of each city is looked at. In a game with borders
+ *  (core-territory, the Culture add-on), a city's squares are the ones it holds rather than its radius.
  */
 export const borderIntruders = (
   dependencies: Dependencies,
@@ -233,13 +235,16 @@ export const borderIntruders = (
     );
 
   dependencies.cityRegistry.getByPlayer(holder).forEach((city: City) => {
-    const squares = (() => {
-      try {
-        return city.tiles().entries() as Tile[];
-      } catch (e) {
-        return [] as Tile[];
-      }
-    })();
+    // In a game with borders (core-territory), the squares the city holds, which can reach past its radius.
+    const squares =
+      heldBy(city) ??
+      (() => {
+        try {
+          return city.tiles().entries() as Tile[];
+        } catch (e) {
+          return [] as Tile[];
+        }
+      })();
 
     let intruders = 0;
 
