@@ -7,6 +7,7 @@ import {
   HOSTILE_INTENT,
   INCIDENT,
   MET_THIS_TURN,
+  NUCLEAR_THREAT,
   NUKED,
   SNEAK_ATTACK,
   WAR_THIS_TURN,
@@ -101,7 +102,10 @@ import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import City from '@civ-clone/core-city/City';
 import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
+import Denunciation from '../Dialogues/Denunciation';
 import callForHelp from './callForHelp';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
+import { nukes } from './readers';
 import {
   gold,
   landMassesOf,
@@ -163,6 +167,19 @@ export const DIALOGUE = {
   helpRefused: 'civ2.help-refused',
   // A violator refusing to withdraw: the person declares war (`diplo_review_violators`).
   violatorsRefused: 'civ2.violators-refused',
+  // Its patience spent once the person has had the menu, it ends the talks (`str_patience`, or `str_patienceally` with
+  //  an ally: `:3960-3966`, civ-clone/web-renderer#1943).
+  patience: 'civ2.patience',
+  patienceAlly: 'civ2.patience-ally',
+  // After its greeting (`diplo_greet_emissary`, `:503-516`, civ-clone/web-renderer#1945): its own nuclear weapons
+  //  (`NUCLEARWEAPONS`), then the person's (`yournukes`), followed by `.1` when it has none and `.2` when it has some.
+  nuclearWeapons: 'civ2.nuclear-weapons',
+  yourNukes: 'civ2.your-nukes',
+  // After a treaty, the person's betrayal of another civilization (`diplo_meet_denounce_notorious`): `NOTORIOUSBIG`
+  //  when the person is weaker than it, `NOTORIOUSSMALL` when not. Said as a `Denunciation`, which names the
+  //  civilization (civ-clone/web-renderer#1944).
+  notoriousBig: 'civ2.notorious-big',
+  notoriousSmall: 'civ2.notorious-small',
 };
 
 const ENDING = [
@@ -174,6 +191,8 @@ const ENDING = [
   DIALOGUE.senateForcedPeace,
   DIALOGUE.helpRefused,
   DIALOGUE.violatorsRefused,
+  DIALOGUE.patience,
+  DIALOGUE.patienceAlly,
 ];
 
 /** The computer player's business, in the original's order. */
@@ -984,14 +1003,79 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         return tag(new OfferPeace(computer, negotiation, ruleRegistry), item);
       }
 
-      // Its welcome, unless a treaty was made (`diplo_meet_greet`, `:3668-3755`; the original denounces a notorious
-      //  person then, which this doesn't yet).
-      if (item === AGENDA.welcome && !meeting.treatyMade) {
-        return tag(say(computer, welcomeOf(meeting), negotiation), item);
+      // Its welcome (`diplo_meet_greet`, `:3668-3755`), or once a treaty was made, a betrayal held against the person
+      //  (`diplo_meet_denounce_notorious`, `:3919`).
+      if (item === AGENDA.welcome) {
+        if (!meeting.treatyMade) {
+          return tag(say(computer, welcomeOf(meeting), negotiation), item);
+        }
+
+        const denunciation = denounce(negotiation, meeting);
+
+        if (denunciation !== null) {
+          return tag(denunciation, item);
+        }
       }
     }
 
     return null;
+  };
+
+  // `diplo_meet_denounce_notorious` (`:3620-3665`, civ-clone/web-renderer#1944): unless the person opened the talks
+  //  and it holds a vendetta against them or wages war on them, the civilization the person has betrayed most, of
+  //  those it isn't at war with (the person's credit with it lowest, at -1 or below: each treaty the person breaks of
+  //  their own accord takes 1 off it), ties going to the later. The original's third line (`NOTORIOUSHATE`) needs it
+  //  to be at war with that civilization, which the choice rules out, so it is never said.
+  const denounce = (
+    negotiation: Negotiation,
+    meeting: Meeting
+  ): Denunciation | null => {
+    const { computer, person, computerLed } = meeting.sides;
+
+    if (
+      !computerLed &&
+      (vendetta(dependencies, computer, person) ||
+        hasFlag(dependencies, computer, person, AGGRESSOR))
+    ) {
+      return null;
+    }
+
+    const reputations = reputation(dependencies);
+
+    let about: Player | null = null,
+      lowest = -1;
+
+    dependencies.playerRegistry.entries().forEach((other: Player) => {
+      if (
+        other === computer ||
+        other === person ||
+        isBarbarian(other) ||
+        atWar(dependencies, computer, other)
+      ) {
+        return;
+      }
+
+      const credit = reputations.credit(person, other);
+
+      if (credit <= lowest) {
+        about = other;
+        lowest = credit;
+      }
+    });
+
+    if (about === null) {
+      return null;
+    }
+
+    return new Denunciation(
+      computer,
+      strength(dependencies, person) < strength(dependencies, computer)
+        ? DIALOGUE.notoriousBig
+        : DIALOGUE.notoriousSmall,
+      about,
+      negotiation,
+      ruleRegistry
+    );
   };
 
   // Which welcome `diplo_meet_greet` says (`:3668-3755`).
@@ -2193,6 +2277,94 @@ export const talks = ({ dependencies, random }: TalksRules) => {
     return senateBlocks(dependencies, person, computer, 'refuse-offer');
   };
 
+  // Whether the computer player has any business at its own audience (`diplo_ai_meet_player_talk`, `:3880-3906`), read
+  //  as the audience opens: the original asks for the emissary only once it has something to propose, demand or say
+  //  (`diplo_ask_receive_emissary`), or when the two have had no contact. With none, or ending the meeting before saying
+  //  anything (afraid, or aggressive with no threat to make), it sends no emissary at all (civ-clone/web-renderer#1940).
+  //  The agenda is read as a dry run: it changes nothing, and its one draw (`turn-aggressive`) is kept for the meeting.
+  const hasBusiness = (negotiation: Negotiation, meeting: Meeting): boolean => {
+    const first = agendaFrom(negotiation, meeting, 0);
+
+    if (first instanceof Terminate) {
+      return false;
+    }
+
+    if (first !== null && agendaItems.get(first) !== AGENDA.welcome) {
+      return true;
+    }
+
+    // Its aggression held back by the person's Great Wall or United Nations, it sends its emissary to curse them
+    //  (`:3884-3894`; the curse itself isn't said here).
+    if (
+      meeting.evaluation.suppressedAggression &&
+      !allied(dependencies, meeting.sides.computer, meeting.sides.person)
+    ) {
+      return true;
+    }
+
+    return meeting.noContact;
+  };
+
+  // What follows the greeting before its business (`diplo_greet_emissary`, `:503-516`, civ-clone/web-renderer#1945):
+  //  its own nuclear weapons, if it has any; then, if the person has some, what it thinks of them, unless the person
+  //  showed it them before (`NUCLEAR_THREAT`) and the two aren't at peace.
+  const afterGreeting = (
+    negotiation: Negotiation,
+    meeting: Meeting
+  ): Dialogue | null => {
+    const { computer, person } = meeting.sides,
+      said = actions(negotiation)
+        .filter(
+          (action): action is Dialogue =>
+            action instanceof Dialogue && action.by() === computer
+        )
+        .map((dialogue) => dialogue.key()),
+      theirs = nukes(dependencies, computer) > 0,
+      toldOfYours = said.some((key) => key.startsWith(DIALOGUE.yourNukes));
+
+    if (theirs && !toldOfYours && !said.includes(DIALOGUE.nuclearWeapons)) {
+      return say(computer, DIALOGUE.nuclearWeapons, negotiation);
+    }
+
+    if (
+      !toldOfYours &&
+      nukes(dependencies, person) > 0 &&
+      (!hasFlag(dependencies, person, computer, NUCLEAR_THREAT) ||
+        atPeace(dependencies, person, computer))
+    ) {
+      return say(
+        computer,
+        `${DIALOGUE.yourNukes}.${theirs ? 2 : 1}`,
+        negotiation
+      );
+    }
+
+    return null;
+  };
+
+  // Its patience spent, it ends the talks (`:3960-3966`).
+  const outOfPatience = (
+    negotiation: Negotiation,
+    meeting: Meeting
+  ): Dialogue =>
+    say(
+      meeting.sides.computer,
+      allied(dependencies, meeting.sides.computer, meeting.sides.person)
+        ? DIALOGUE.patienceAlly
+        : DIALOGUE.patience,
+      negotiation
+    );
+
+  // Whether the person has had the menu: any proposal of theirs past the audience.
+  const hadMenu = (negotiation: Negotiation, person: Player): boolean =>
+    actions(negotiation).some(
+      (action) =>
+        action instanceof Proposal &&
+        !(action instanceof Initiate) &&
+        !(action instanceof Dialogue) &&
+        action.by() === person
+    );
+
   /** The computer player's next step, or `null` when it's the person's to take. */
   const computerStep = (negotiation: Negotiation): IAction | null => {
     const meeting = meetingOf(negotiation);
@@ -2218,6 +2390,17 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       return computerLed
         ? new Initiate(computer, negotiation, ruleRegistry)
         : null;
+    }
+
+    // Its own audience, with nothing to say: it ends the talks before the person sees its emissary (#1940).
+    if (
+      computerLed &&
+      action instanceof Initiate &&
+      action.by() === computer &&
+      actions(negotiation).length === 1 &&
+      !hasBusiness(negotiation, meeting)
+    ) {
+      return end();
     }
 
     // The person asked for an audience (`diplo_meet_refuses_audience`).
@@ -2301,7 +2484,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         return end();
       }
 
-      return patient() ? null : end();
+      return patient() ? null : outOfPatience(negotiation, meeting);
     }
 
     if (action instanceof Proposal && action.by() === computer) {
@@ -2426,6 +2609,20 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       );
     }
 
+    if (
+      action instanceof Acknowledge &&
+      action.proposal() instanceof Dialogue &&
+      [DIALOGUE.greeting, DIALOGUE.nuclearWeapons].some((key) =>
+        (action.proposal() as Dialogue).key().startsWith(key)
+      )
+    ) {
+      const line = afterGreeting(negotiation, meeting);
+
+      if (line !== null) {
+        return line;
+      }
+    }
+
     // An exchange accepted is offered again, as the original's loop does.
     const lastItem = agendaCursor(negotiation, computer),
       repeat =
@@ -2446,8 +2643,11 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       }
     }
 
-    // The agenda is done: the menu is the person's while patience lasts.
-    return patient() ? null : end();
+    // The agenda is done: the menu is the person's once whatever its patience, as the original's menu is a `do … while`
+    //  (`:3940-3960`, #1943), and then while its patience lasts.
+    return !hadMenu(negotiation, person) || patient()
+      ? null
+      : outOfPatience(negotiation, meeting);
   };
 
   // Where the computer player is in its agenda: one past the last item it said.

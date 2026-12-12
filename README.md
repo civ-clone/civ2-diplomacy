@@ -8,12 +8,19 @@ included: `civ2-enhanced` holds the fixes), built on `base-diplomacy` with the `
 A meeting between a computer player and a person, whoever opens it (`Negotiation#initiator()`):
 
 - **The audience.** A person is turned away on a turn war was declared between them, or when the computer player's
-  patience is spent and they've met this turn. A computer player's own audience ends any ceasefire between them first
-  (it is re-granted only if the talks make one), and its patience is reset.
+  patience is spent and they've met this turn. A computer player's own audience, as it opens, ends any ceasefire
+  between them (it is re-granted only if the talks make one; if nothing takes its place, `:ceasefire-expired` says so
+  as the talks end) and resets its patience. It sends its emissary only when
+  it has business (its agenda has something to offer, demand or say, or its aggression is held back by the person's
+  Great Wall or United Nations) or the two have had no contact; otherwise it ends
+  the talks before the person sees anything, and the audience still counts as held.
+- **The greeting.** Received, its emissary greets the person, then speaks of its nuclear weapons if it has any, and of
+  the person's if they have some (unless they showed it them before and the two aren't at peace).
 - **Its business, in the original's order:** an exchange of advances; a call to fight its war target; tribute in gold,
   or else an advance; an ally that didn't pay dismissed; war; an alliance (with its solidarity against a common enemy);
   a ceasefire at war; peace. A refused ceasefire or peace is overruled by its Great Wall or United Nations, forced on a
-  person whose Senate steps in, or perhaps sweetened.
+  person whose Senate steps in, or perhaps sweetened. Then its welcome, or once a treaty was made, the person's worst
+  betrayal of another civilization (a `Dialogues/Denunciation`, which names it).
 - **The person's menu** (`diplo_proposal_menu`), each entry allowed by a `ProposalAvailable` rule: an alliance, peace,
   help from an ally, tribute (below the Republic), withdrawal, cancelling an alliance, an exchange of advances, war on a
   third player, sharing maps, and gifts of advances, gold or a unit.
@@ -23,7 +30,8 @@ A meeting between a computer player and a person, whoever opens it (`Negotiation
   player may ask for an advance or gold, then for war on its target.
 - **Patience** (`diplo_patience_limit`): 2, 3 when warm, 1 less when cold, more at peace or allied and with the
   person's Eiffel Tower, 2 at war; each proposal spends 1, tribute and an ally's help all of it, gifts give some back,
-  shared maps cost 2 more; it recovers 1 every third turn.
+  shared maps cost 2 more; it recovers 1 every third turn. The menu is offered once even with none left; spent, the
+  computer player says it has no more time and ends the talks.
 
 Two computer players don't talk: they meet when their units do (`Rules/civsMeet`, `diplo_civs_meet`): advances swapped and peace, an alliance against a third, or war, with a person allied to either called to help.
 
@@ -118,7 +126,7 @@ contact.
 ## Saves
 
 Load these with the game's saveable classes: `Records/TreatyFlagsRecord`, `Records/SenateRecord`,
-`Records/CallForHelpRecord`, `Records/BorderRecord` and `Records/WarnedUnitsRecord`, with
+`Records/CallForHelpRecord`, `Records/BorderRecord`, `Records/WarnedUnitsRecord` and `Dialogues/Denunciation`, with
 base-diplomacy's `PatienceRecord` and `LastContactRecord`, core-diplomacy's three records, and library-diplomacy's
 proposals.
 
@@ -134,10 +142,13 @@ load for those it hasn't held.
 
 ## Not here, or not as the original
 
-- **Audiences:** a computer player's audience always opens with its request (`Initiate`); the original asks for the
-  emissary only when it has something to say, so an audience with nothing on the agenda ends without one there. Until
-  the hosts open an audience on `civ2-diplomacy:audience-due`, the turn-start rule ends a lapsed ceasefire itself, so
-  that audience can't re-grant it.
+- **Audiences:** the computer player asks for its audience (`Initiate`) before it decides whether it has business,
+  where the original asks for the emissary at its first piece of business. Without an emissary, the original's
+  Senate may still force a treaty on a person at war or feared (`diplo_meet_senate_forces_treaty`); here it doesn't.
+  Until the hosts open an audience on `civ2-diplomacy:audience-due`, the turn-start rule ends a lapsed ceasefire
+  itself, so that audience can't re-grant it.
+- **The greeting:** the original adds the line about its nuclear weapons to the greeting's own box; here it's the next
+  line.
 - **Patience** is kept per pair; the original keeps one count per computer player.
 - **Border incidents:** a unit's warning mark (`UNITF_BORDER_WARNED`) is saved by the unit's id, and forgotten one turn
   in four by `(turn ^ unit) & 3`, with a number made from the id for the original's unit slot. The counted mark

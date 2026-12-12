@@ -19,14 +19,20 @@ import position, {
 } from './lib/position';
 import {
   AUDIENCE_DUE,
+  MET_THIS_TURN,
+  NUCLEAR_THREAT,
   TURN_BITS,
   WITHDRAWAL_DEMANDED,
   clearBoth,
   hasFlag,
   setFlag,
 } from '../lib/flags';
-import { begin, meetingOf } from '../lib/talks';
+import { DIALOGUE, begin, meetingOf } from '../lib/talks';
+import Denunciation from '../Dialogues/Denunciation';
+import { strength } from '../lib/standing';
 import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
+import Initiate from '@civ-clone/core-diplomacy/Negotiation/Initiate';
+import ExchangeKnowledge from '@civ-clone/library-diplomacy/Proposals/ExchangeKnowledge';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
 import audiencesDue, { askAudience } from '../lib/audiences';
@@ -437,7 +443,8 @@ describe('talks', (): void => {
 
   it('greets the person once its emissary is received, by whether it holds a vendetta (`diplo_greet_emissary`, #1938)', async (): Promise<void> => {
     const greeting = async (vendetta: boolean): Promise<string> => {
-      const setUp = meet({}, {}, 'peace', 40),
+      // At war, it has a ceasefire to offer, so its emissary comes (#1940).
+      const setUp = meet({}, {}, 'war', 40),
         negotiation = new Negotiation(
           setUp.ai,
           setUp.human,
@@ -474,7 +481,13 @@ describe('talks', (): void => {
       treaty: 'peace' | 'alliance' = 'peace',
       spent = 0
     ): Promise<string[]> => {
-      const setUp = meet({}, {}, treaty, 40),
+      // An exchange of advances to offer: business enough for its own audience (#1940).
+      const setUp = meet(
+          { advances: [Bronze] },
+          { advances: [Wheel] },
+          treaty,
+          40
+        ),
         negotiation = computerLed
           ? new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry)
           : opened(setUp),
@@ -498,9 +511,12 @@ describe('talks', (): void => {
           break;
         }
 
+        // Its exchange accepted (so it has nothing left to demand), anything else declined.
         await take(
           negotiation,
-          steps.some((step) => step.constructor.name === 'Decline')
+          negotiation.lastInteraction() instanceof ExchangeKnowledge
+            ? named('Accept')
+            : steps.some((step) => step.constructor.name === 'Decline')
             ? named('Decline')
             : undefined
         );
@@ -574,16 +590,25 @@ describe('talks', (): void => {
     );
   });
 
-  it('clears a ceasefire at its own audience, leaving contact', async (): Promise<void> => {
+  it('clears a ceasefire as its own audience opens, leaving contact, even with nothing to say (`:4015-4018`, #1940)', async (): Promise<void> => {
     const setUp = meet({}, {}, 'ceasefire', 40),
       negotiation = new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry);
 
     await take(negotiation);
-    await take(negotiation, named('Accept'));
 
     expect(treatyLevel(setUp.dependencies, setUp.ai, setUp.human)).equal(
       TreatyLevel.Contact
     );
+    expect(kinds(negotiation)).eql(['Terminate']);
+
+    // Ended with nothing said, the person is still told the ceasefire is over (`str_ceaseexpire`, `:4053-4058`).
+    await take(negotiation);
+
+    expect(
+      setUp.emitted.filter(
+        ([event]) => event === 'civ2-diplomacy:ceasefire-expired'
+      )
+    ).eql([['civ2-diplomacy:ceasefire-expired', setUp.ai, setUp.human]]);
   });
 
   it('refuses an audience on the turn war was declared', async (): Promise<void> => {
@@ -738,11 +763,8 @@ describe('talks', (): void => {
       ),
       negotiation = new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry);
 
+    // With no exchange to offer, it sends no emissary at all (#1940).
     await take(negotiation);
-    await take(negotiation, named('Accept'));
-    // Its greeting, acknowledged (#1938).
-    await take(negotiation);
-    await take(negotiation, named('Acknowledge'));
 
     expect(kinds(negotiation)).eql(['Terminate']);
   });
@@ -947,6 +969,277 @@ describe('talks', (): void => {
       TreatyLevel.Peace
     );
     expect(callForHelp(setUp.dependencies, setUp.ai, setUp.human)).equal(null);
+  });
+});
+
+describe('what the computer player says, as the original has it', (): void => {
+  // The computer player's lines as the talks go, until the person has the menu or the talks end: offers accepted, or
+  //  declined with `decline`, and its words acknowledged.
+  const lines = async (
+    negotiation: Negotiation,
+    person: Player,
+    decline = false
+  ): Promise<Dialogue[]> => {
+    const said: Dialogue[] = [];
+
+    for (let index = 0; index < 30; index++) {
+      const steps = negotiation.nextSteps();
+
+      if (
+        negotiation.terminated() ||
+        steps.length === 0 ||
+        steps.some(
+          (step) =>
+            step.by() === person && step.constructor.name === 'Terminate'
+        )
+      ) {
+        break;
+      }
+
+      // Its emissary is always received.
+      const receiving = negotiation.lastInteraction() instanceof Initiate;
+
+      await take(
+        negotiation,
+        (choices) =>
+          named(decline && !receiving ? 'Decline' : 'Accept')(choices) ??
+          named('Acknowledge')(choices) ??
+          choices[0]
+      );
+
+      const last = negotiation.lastInteraction();
+
+      if (last instanceof Dialogue && last.by() !== person) {
+        said.push(last);
+      }
+    }
+
+    return said;
+  };
+
+  it('sends no emissary to an audience it has no business at, which still counts as held (`:3903-3906`, civ-clone/web-renderer#1940)', async (): Promise<void> => {
+    const setUp = meet({}, {}, 'peace', 40),
+      negotiation = new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry);
+
+    askAudience(setUp.dependencies, setUp.ai, setUp.human, null);
+
+    await take(negotiation);
+
+    // Ended by the computer player before the person is asked anything.
+    expect(kinds(negotiation)).eql(['Terminate']);
+    expect(negotiation.nextSteps()[0].by()).equal(setUp.ai);
+    await take(negotiation);
+    expect(negotiation.terminated()).true;
+    expect(negotiation.interactions().map((step) => step.constructor.name)).eql(
+      ['Initiate', 'Terminate']
+    );
+
+    // The audience was held, and they've met this turn.
+    expect(audiencesDue(setUp.dependencies, setUp.human)).eql([]);
+    expect(hasFlag(setUp.dependencies, setUp.ai, setUp.human, MET_THIS_TURN))
+      .true;
+  });
+
+  it('sends its emissary with no other business when the two have no contact (`no_contact`, #1940)', async (): Promise<void> => {
+    const setUp = meet({}, {}, 'contact', 40);
+
+    loseContact(setUp.dependencies, setUp.ai, setUp.human);
+
+    const negotiation = new Negotiation(
+      setUp.ai,
+      setUp.human,
+      setUp.ruleRegistry
+    );
+
+    await take(negotiation);
+
+    expect(kinds(negotiation)).eql(['Accept', 'Decline']);
+  });
+
+  it('gives the person the menu once when its patience is spent, then ends the talks with its patience line (`:3940-3966`, civ-clone/web-renderer#1943)', async (): Promise<void> => {
+    const outOfPatience = async (
+      treaty: 'peace' | 'alliance'
+    ): Promise<{ menu: boolean; said: string[]; ended: boolean }> => {
+      const setUp = meet({}, {}, treaty, 40),
+        negotiation = opened(setUp);
+
+      patience(setUp.dependencies, setUp.ai, setUp.human).spend(20);
+
+      await toMenu(negotiation, setUp.human);
+
+      const menu = negotiation
+        .nextSteps()
+        .some((step) => step.constructor.name === 'ShareMaps');
+
+      await propose(negotiation, setUp.human, 'ShareMaps');
+
+      const said = (await lines(negotiation, setUp.human)).map((line) =>
+        line.key()
+      );
+
+      return { menu, said, ended: negotiation.terminated() };
+    };
+
+    expect(await outOfPatience('peace')).eql({
+      menu: true,
+      said: [DIALOGUE.patience],
+      ended: true,
+    });
+    expect(await outOfPatience('alliance')).eql({
+      menu: true,
+      said: [DIALOGUE.patienceAlly],
+      ended: true,
+    });
+
+    // With patience left, the menu again after the answer.
+    const setUp = meet({}, {}, 'peace', 40),
+      negotiation = opened(setUp);
+
+    await propose(negotiation, setUp.human, 'ShareMaps');
+
+    expect(await lines(negotiation, setUp.human)).eql([]);
+    expect(negotiation.terminated()).false;
+  });
+
+  it('denounces, once a treaty is made, the civilization the person betrayed most (`diplo_meet_denounce_notorious`, civ-clone/web-renderer#1944)', async (): Promise<void> => {
+    const denounced = async (
+      credit: number,
+      options: { computerLed?: boolean; vendetta?: boolean } = {}
+    ) => {
+      const { computerLed = true, vendetta = false } = options,
+        setUp = meet({}, {}, 'war', 40, { third: {} }),
+        [, , third] = setUp.players,
+        reputations = reputation(setUp.dependencies);
+
+      reputations.setCredit(setUp.human, third, credit);
+
+      if (vendetta) {
+        setUp.interactionRegistry.register(
+          new Vendetta(setUp.ai, setUp.human, new Never(), setUp.ruleRegistry)
+        );
+      }
+
+      const negotiation = computerLed
+          ? new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry)
+          : opened(setUp),
+        said = await lines(negotiation, setUp.human),
+        denunciation = said.find(
+          (line): line is Denunciation => line instanceof Denunciation
+        );
+
+      return {
+        setUp,
+        third,
+        said: said.map((line) => line.key()),
+        about: denunciation?.about() ?? null,
+        credit: reputations.credit(setUp.human, third),
+      };
+    };
+
+    const betrayed = await denounced(-2),
+      weaker =
+        strength(betrayed.setUp.dependencies, betrayed.setUp.human) <
+        strength(betrayed.setUp.dependencies, betrayed.setUp.ai);
+
+    expect(betrayed.said).include(
+      weaker ? DIALOGUE.notoriousBig : DIALOGUE.notoriousSmall
+    );
+    expect(betrayed.about).equal(betrayed.third);
+    // Held against them once: their credit goes up by 1.
+    expect(betrayed.credit).equal(-1);
+    // No welcome after a treaty.
+    expect(betrayed.said.filter((key) => key.startsWith('civ2.welcome'))).eql(
+      []
+    );
+
+    // At talks the person opens, it denounces them too, unless it holds a vendetta against them.
+    expect((await denounced(-2, { computerLed: false })).about).not.equal(null);
+    expect(
+      (await denounced(-2, { computerLed: false, vendetta: true })).about
+    ).equal(null);
+    // Its own audience denounces them whatever it holds against them.
+    expect((await denounced(-2, { vendetta: true })).about).not.equal(null);
+
+    // Nothing betrayed: nothing said in the welcome's place.
+    const clean = await denounced(0);
+
+    expect(clean.about).equal(null);
+    expect(
+      clean.said.filter(
+        (key) =>
+          key.startsWith('civ2.notorious') || key.startsWith('civ2.welcome')
+      )
+    ).eql([]);
+  });
+
+  it("speaks of its nuclear weapons, and of the person's, after its greeting (`diplo_greet_emissary`, civ-clone/web-renderer#1945)", async (): Promise<void> => {
+    const nuclear = { on: null, attack: 0, defence: 0, nuclear: true },
+      // Its lines about nuclear weapons at its own audience and then at talks the person opens, and whether the person
+      //  has shown it theirs. At its audience at peace, an exchange of advances to offer (accepted) is its business; at
+      //  war, a ceasefire (declined).
+      greeted = async (
+        treaty: 'war' | 'peace',
+        theirs: boolean,
+        yours: boolean
+      ) => {
+        const peace = treaty === 'peace',
+          setUp = meet(
+            {
+              units: yours ? [nuclear] : [],
+              advances: peace ? [Bronze] : [],
+            },
+            {
+              units: theirs ? [nuclear] : [],
+              advances: peace ? [Wheel] : [],
+            },
+            treaty,
+            40
+          ),
+          said = async (negotiation: Negotiation) =>
+            (await lines(negotiation, setUp.human, !peace))
+              .map((line) => line.key())
+              .filter(
+                (key) => key.includes('nuclear') || key.includes('nukes')
+              );
+
+        return {
+          first: await said(
+            new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry)
+          ),
+          shown: hasFlag(
+            setUp.dependencies,
+            setUp.human,
+            setUp.ai,
+            NUCLEAR_THREAT
+          ),
+          // Then talks the person opens, where it greets them too.
+          second: await said(opened(setUp)),
+        };
+      };
+
+    expect(await greeted('war', false, false)).eql({
+      first: [],
+      shown: false,
+      second: [],
+    });
+    // Shown once, the person's nuclear weapons aren't mentioned again out of peace, and are at peace.
+    expect(await greeted('war', false, true)).eql({
+      first: [`${DIALOGUE.yourNukes}.1`],
+      shown: true,
+      second: [],
+    });
+    expect(await greeted('peace', false, true)).eql({
+      first: [`${DIALOGUE.yourNukes}.1`],
+      shown: true,
+      second: [`${DIALOGUE.yourNukes}.1`],
+    });
+    expect((await greeted('peace', true, false)).first).eql([
+      DIALOGUE.nuclearWeapons,
+    ]);
+    expect((await greeted('peace', true, true)).first).eql([
+      DIALOGUE.nuclearWeapons,
+      `${DIALOGUE.yourNukes}.2`,
+    ]);
   });
 });
 

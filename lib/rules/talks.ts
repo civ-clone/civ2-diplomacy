@@ -23,6 +23,7 @@ import {
   INCIDENT,
   MERCENARY,
   MET_THIS_TURN,
+  NUCLEAR_THREAT,
   RECENT_CONTACT,
   SIGNING_CLEARS,
   TRIBUTE,
@@ -43,6 +44,7 @@ import {
   knows,
   level,
   rank,
+  treaty,
 } from '../standing';
 import {
   declareWarFor,
@@ -58,6 +60,7 @@ import {
 } from '../effects';
 import { attitude, endTalks, reputation } from '../relations';
 import { demandAttitude, goldAttitudeValue } from '../formulas';
+import { TreatyLevel } from '@civ-clone/base-diplomacy/lib/treatyLevel';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import Accepted from '@civ-clone/core-diplomacy/Rules/Proposal/Accepted';
 import Acknowledge from '@civ-clone/core-diplomacy/Proposal/Acknowledge';
@@ -71,6 +74,7 @@ import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
 import Declined from '@civ-clone/core-diplomacy/Rules/Proposal/Declined';
 import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute';
 import DemandWithdrawal from '@civ-clone/library-diplomacy/Proposals/DemandWithdrawal';
+import Denunciation from '../../Dialogues/Denunciation';
 import Dependencies from '../Dependencies';
 import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -302,11 +306,16 @@ export const proposalAvailableRules = (
  * - `<prefix>:negotiation/interaction/begin`: a meeting between a computer player and a person opens (`begin`), before
  *   anything about it changes;
  * - `<prefix>:negotiation/interaction/contact`: talks make contact;
- * - `<prefix>:negotiation/interaction/audience`: received, they've met this turn; a computer player's own audience
- *   ends any ceasefire and owed tribute (`diplomacy.cpp:4058`) and resets its patience; a person who started a war
- *   finds it out of patience, and one it has an incident with finds it patient (`:4062-4080`);
+ * - `<prefix>:negotiation/interaction/audience`: they've met this turn. A computer player's own audience, as it opens
+ *   and whether or not the person receives its emissary (`:4015-4018`), ends any ceasefire and owed tribute and resets
+ *   its patience; at talks the person opens, once received, a person who started a war finds it out of patience, and
+ *   one it has an incident with finds it patient (`:4019-4038`);
  * - `<prefix>:negotiation/interaction/spend-patience`: each of the person's proposals costs 1 (the menu's loop); tribute
- *   and an ally's help use it all up; withdrawal costs 1 more.
+ *   and an ally's help use it all up; withdrawal costs 1 more;
+ * - `<prefix>:negotiation/interaction/denounced`: a betrayal held against the person is held against them once: their
+ *   credit with the civilization betrayed goes up by 1 (`diplo_meet_denounce_notorious`, `:3644-3645`);
+ * - `<prefix>:negotiation/interaction/nuclear-threat`: told what the computer player thinks of their nuclear weapons,
+ *   the person has shown it them (`NUCLEAR_THREAT`, `:515`).
  */
 export const interactionRules = (
   prefix: string,
@@ -344,14 +353,26 @@ export const interactionRules = (
     new InteractionRule(
       `${prefix}:negotiation/interaction/audience`,
       new Criterion(
-        (interaction: IInteraction, negotiation: Negotiation): boolean =>
-          interaction instanceof Accept &&
-          interaction.proposal() instanceof Initiate &&
-          meetingOf(negotiation) !== null
+        (interaction: IInteraction, negotiation: Negotiation): boolean => {
+          // Read from the players, as the meeting opens (`begin`) only once the criteria are all asked.
+          const sides = sidesOf(dependencies, negotiation);
+
+          if (sides === null) {
+            return false;
+          }
+
+          // A computer player's own audience counts as it opens (civ-clone/web-renderer#1940); the person's once
+          //  received.
+          return sides.computerLed
+            ? interaction instanceof Initiate &&
+                interaction.by() === sides.computer
+            : interaction instanceof Accept &&
+                interaction.proposal() instanceof Initiate;
+        }
       ),
       new Effect(
         (interaction: IInteraction, negotiation: Negotiation): void => {
-          const meeting = meetingOf(negotiation)!,
+          const meeting = begin(dependencies, negotiation)!,
             { computer, person, computerLed } = meeting.sides,
             kept = patience(dependencies, computer, person);
 
@@ -421,6 +442,48 @@ export const interactionRules = (
           }
 
           kept.spend(1);
+        }
+      )
+    ),
+    new InteractionRule(
+      `${prefix}:negotiation/interaction/denounced`,
+      new Criterion(
+        (interaction: IInteraction, negotiation: Negotiation): boolean =>
+          interaction instanceof Denunciation && meetingOf(negotiation) !== null
+      ),
+      new Effect(
+        (interaction: IInteraction, negotiation: Negotiation): void => {
+          const { person } = meetingOf(negotiation)!.sides,
+            about = (interaction as Denunciation).about(),
+            reputations = reputation(dependencies);
+
+          reputations.setCredit(
+            person,
+            about,
+            reputations.credit(person, about) + 1
+          );
+        }
+      )
+    ),
+    new InteractionRule(
+      `${prefix}:negotiation/interaction/nuclear-threat`,
+      new Criterion(
+        (interaction: IInteraction, negotiation: Negotiation): boolean => {
+          const meeting = meetingOf(negotiation);
+
+          return (
+            meeting !== null &&
+            interaction instanceof Dialogue &&
+            interaction.by() === meeting.sides.computer &&
+            interaction.key().startsWith(`${DIALOGUE.yourNukes}.`)
+          );
+        }
+      ),
+      new Effect(
+        (interaction: IInteraction, negotiation: Negotiation): void => {
+          const { computer, person } = meetingOf(negotiation)!.sides;
+
+          setFlag(dependencies, person, computer, NUCLEAR_THREAT);
         }
       )
     ),
@@ -1423,13 +1486,16 @@ export const dialogueRules = (
 /**
  * The end of talks between a computer player and a person (`Terminated`, `diplomacy.cpp:4082-4120`): incidents are
  *  answered; a computer player that meant war keeps its hostile intent, one that didn't loses it; patience: 1 more
- *  unless the person left, up to the limit (and 1 more) after a concession or with a city held; on Chieftain the
- *  person is given an embassy if they aren't at war and it knows Writing.
+ *  unless the person left, up to the limit (and 1 more) after a concession or with a city held; a ceasefire the
+ *  meeting ended without a treaty in its place is told (`str_ceaseexpire`, `:4053-4058`), as its own audience ends one
+ *  even when it has nothing to say (civ-clone/web-renderer#1940); on Chieftain the person is given an embassy if they
+ *  aren't at war and it knows Writing.
  */
 export const terminatedRules = (
   prefix: string,
   dependencies: Dependencies,
-  talks: Talks
+  talks: Talks,
+  engine: Pick<Engine, 'emit'> | null = null
 ): Terminated[] => [
   new Terminated(
     `${prefix}:negotiation/terminated/talks`,
@@ -1484,7 +1550,8 @@ export const terminatedRules = (
         // A city held: hostile only while aggressive (`:3912-3922`).
         hostile = meeting.hostile && meeting.aggressive;
 
-      if (received) {
+      // Its own audience counts whether or not its emissary was sent or received (`if (!ended)`, `:4043`).
+      if (received || meeting.sides.computerLed) {
         if (!left && !answerEnded) {
           kept.spend(1);
         }
@@ -1496,6 +1563,13 @@ export const terminatedRules = (
             kept.spend(target - kept.spent());
           }
         }
+      }
+
+      if (
+        meeting.hadCeasefire &&
+        treaty(dependencies, computer, person) === TreatyLevel.Contact
+      ) {
+        engine?.emit('civ2-diplomacy:ceasefire-expired', computer, person);
       }
 
       if (
