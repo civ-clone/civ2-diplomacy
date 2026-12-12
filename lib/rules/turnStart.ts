@@ -235,7 +235,9 @@ export const borderIntruders = (
     );
 
   dependencies.cityRegistry.getByPlayer(holder).forEach((city: City) => {
-    // In a game with borders (core-territory), the squares the city holds, which can reach past its radius.
+    // In a game with borders (core-territory), the squares the city holds, which can reach past its radius. A city
+    //  holding none yet (one from before borders were on, until the Culture add-on gives it its square) uses its
+    //  radius, as without borders.
     const squares =
       heldBy(city) ??
       (() => {
