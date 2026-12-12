@@ -8,6 +8,7 @@ import {
 } from '../lib/border';
 import BorderRecord from '../Records/BorderRecord';
 import Player from '@civ-clone/core-player/Player';
+import { TileOwnerRegistry } from '@civ-clone/core-territory/TileOwner';
 import WarnedUnitsRecord from '../Records/WarnedUnitsRecord';
 import {
   borderIntruders,
@@ -82,6 +83,34 @@ describe('border incidents', (): void => {
 
     expect(intrusion.weight).equal(1);
     expect(intrusion.units.length).equal(1);
+  });
+
+  it('looks at the squares a city holds, where the game has borders, rather than its radius (civ-clone/web-renderer#1972)', (): void => {
+    const { dependencies, computer, person, soldier } = borders(),
+      [first, second] = dependencies.cityRegistry.getByPlayer(computer),
+      beyond = { isWater: () => false },
+      owners = new TileOwnerRegistry();
+
+    // Both cities hold only their own squares, and the first one a square past its radius: `shared` is in their radius,
+    //  but nobody's land.
+    owners.claim(first.tile(), first);
+    owners.claim(second.tile(), second);
+    owners.claim(beyond as any, first);
+    // The cities are made afresh each time they're asked for, so keep these.
+    dependencies.cityRegistry.getByPlayer = (player: Player) =>
+      player === computer ? [first, second] : [];
+
+    expect(borderIntruders(dependencies, computer, person, true).weight).equal(
+      0
+    );
+
+    soldier.tile = () => beyond;
+    dependencies.unitRegistry.getByTile = (tile: unknown) =>
+      tile === beyond ? [soldier] : [];
+
+    expect(borderIntruders(dependencies, computer, person, true).weight).equal(
+      1
+    );
   });
 
   it('remembers a warned unit in a save, and counts it again a turn later as a repeat offence (`UNITF_BORDER_WARNED`)', (): void => {
