@@ -29,6 +29,12 @@ export declare const DIALOGUE: {
   senateForcedPeace: string;
   helpRefused: string;
   violatorsRefused: string;
+  patience: string;
+  patienceAlly: string;
+  nuclearWeapons: string;
+  yourNukes: string;
+  notoriousBig: string;
+  notoriousSmall: string;
 };
 /** The computer player's business, in the original's order. */
 export declare const AGENDA: {

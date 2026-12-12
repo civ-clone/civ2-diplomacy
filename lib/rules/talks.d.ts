@@ -49,11 +49,16 @@ export declare const proposalAvailableRules: (
  * - `<prefix>:negotiation/interaction/begin`: a meeting between a computer player and a person opens (`begin`), before
  *   anything about it changes;
  * - `<prefix>:negotiation/interaction/contact`: talks make contact;
- * - `<prefix>:negotiation/interaction/audience`: received, they've met this turn; a computer player's own audience
- *   ends any ceasefire and owed tribute (`diplomacy.cpp:4058`) and resets its patience; a person who started a war
- *   finds it out of patience, and one it has an incident with finds it patient (`:4062-4080`);
+ * - `<prefix>:negotiation/interaction/audience`: they've met this turn. A computer player's own audience, as it opens
+ *   and whether or not the person receives its emissary (`:4015-4018`), ends any ceasefire and owed tribute and resets
+ *   its patience; at talks the person opens, once received, a person who started a war finds it out of patience, and
+ *   one it has an incident with finds it patient (`:4019-4038`);
  * - `<prefix>:negotiation/interaction/spend-patience`: each of the person's proposals costs 1 (the menu's loop); tribute
- *   and an ally's help use it all up; withdrawal costs 1 more.
+ *   and an ally's help use it all up; withdrawal costs 1 more;
+ * - `<prefix>:negotiation/interaction/denounced`: a betrayal held against the person is held against them once: their
+ *   credit with the civilization betrayed goes up by 1 (`diplo_meet_denounce_notorious`, `:3644-3645`);
+ * - `<prefix>:negotiation/interaction/nuclear-threat`: told what the computer player thinks of their nuclear weapons,
+ *   the person has shown it them (`NUCLEAR_THREAT`, `:515`).
  */
 export declare const interactionRules: (
   prefix: string,
