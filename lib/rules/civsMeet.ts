@@ -34,8 +34,9 @@ const barbarian = (player: Player): boolean => {
  * - `<prefix>:unit/moved/contact-person`: a computer player's unit meeting a person's makes contact, looked up in the
  *   registry each time, so contact lost is made again.
  * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands makes
- *   contact with its player, as if their units had met; two computer players meet through `civsMeet`, once a turn as
- *   above, wherever the unit is, as the add-on says. None of the original's rules name anyone.
+ *   first contact with its player, as if their units had met; two computer players meet through `civsMeet`, wherever
+ *   the unit is, as the add-on says. Once in contact, players meet only as the original has them meet. Asked on a move
+ *   only. None of the original's rules name anyone.
  *
  * Computer players make contact only through `civsMeet`.
  */
@@ -141,14 +142,20 @@ export const movedRules = (
     ),
     new Moved(
       `${prefix}:unit/moved/contact-added`,
-      // Contact an add-on has a unit make where it stands, asked once a move: two computer players meet as the original
-      //  has them meet (`civsMeet`, once a turn), on land or at sea, as the add-on says; anyone else makes contact.
+      // First contact an add-on has a unit make where it stands, asked once a move: two computer players meet as the
+      //  original has them meet (`civsMeet`), on land or at sea, as the add-on says; anyone else makes contact. Players
+      //  already in contact go on meeting only as the original's rules have them meet, when their units meet.
       new Criterion((unit: Unit): boolean => !barbarian(unit.player())),
       new Effect((unit: Unit): void => {
         const player = unit.player();
 
         added(unit).forEach((other: Player) => {
-          // Two computer players meet as the original has them meet, deciding once a turn, wherever the unit is.
+          // First contact only: players in contact go on meeting as the original has them meet, when units meet.
+          if (inContact(dependencies, player, other)) {
+            return;
+          }
+
+          // Two computer players meet as the original has them meet, deciding as they do, wherever the unit is.
           if (computer(player) && computer(other)) {
             if (
               hasFlag(dependencies, player, other, COMPUTERS_MET) ||
@@ -160,10 +167,6 @@ export const movedRules = (
             setBoth(dependencies, player, other, COMPUTERS_MET);
             civsMeet(dependencies, player, other, rules);
 
-            return;
-          }
-
-          if (inContact(dependencies, player, other)) {
             return;
           }
 

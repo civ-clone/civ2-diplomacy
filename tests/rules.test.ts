@@ -1026,6 +1026,11 @@ describe('units meeting', (): void => {
     expect(contact(one, two)).true;
     expect(hasFlag(setUp.dependencies, one, two, COMPUTERS_MET)).true;
 
+    // Once in contact, they don't meet again through it, the next turn either.
+    clearBoth(setUp.dependencies, one, two, TURN_BITS | RECENT_CONTACT);
+    moved(ship);
+    expect(hasFlag(setUp.dependencies, one, two, RECENT_CONTACT)).false;
+
     // A computer player's unit names a person.
     named.set(two, [person]);
     moved(place(two, square(false)));
