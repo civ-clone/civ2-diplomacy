@@ -1018,13 +1018,18 @@ describe('units meeting', (): void => {
     expect(contact(person, one)).true;
     expect(contact(person, two)).false;
 
-    // Two computer players meet through their own meeting, on land, deciding as they do.
-    const soldier = place(one, square(false));
+    // Two computer players meet through their own meeting, at sea too, deciding as they do.
+    const ship = place(one, square(true));
 
     named.set(one, [two]);
-    moved(soldier);
+    moved(ship);
     expect(contact(one, two)).true;
     expect(hasFlag(setUp.dependencies, one, two, COMPUTERS_MET)).true;
+
+    // A computer player's unit names a person.
+    named.set(two, [person]);
+    moved(place(two, square(false)));
+    expect(contact(two, person)).true;
   });
 
   it("withdraws a computer player's units, not its diplomats, from near a person's cities, and counts one home already (`diplo_answer_demand`, `role < 6`, `:1945-1960`)", (): void => {

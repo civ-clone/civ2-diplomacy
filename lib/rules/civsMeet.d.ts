@@ -13,8 +13,8 @@ import Moved from '@civ-clone/core-unit/Rules/Moved';
  * - `<prefix>:unit/moved/contact-person`: a computer player's unit meeting a person's makes contact, looked up in the
  *   registry each time, so contact lost is made again.
  * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands makes
- *   contact with its player, as if their units had met; two computer players meet through `civsMeet` instead. None of
- *   the original's rules name anyone.
+ *   contact with its player, as if their units had met; two computer players meet through `civsMeet`, once a turn as
+ *   above, wherever the unit is, as the add-on says. None of the original's rules name anyone.
  *
  * Computer players make contact only through `civsMeet`.
  */
