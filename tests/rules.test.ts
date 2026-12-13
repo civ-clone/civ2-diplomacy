@@ -58,6 +58,8 @@ import alliesJoinWar from '../lib/alliances';
 import { RuleIds } from '../lib/rules/turnStart';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import DiplomaticMissions from '@civ-clone/base-unit-trait-diplomatic-missions/DiplomaticMissions';
+import Effect from '@civ-clone/core-rule/Effect';
+import MakesContact from '@civ-clone/library-diplomacy/Rules/Unit/MakesContact';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
 import { COMPUTERS_MET, TURN_BITS } from '../lib/flags';
 import { sendHome, withdrawUnits } from '../lib/effects';
@@ -991,6 +993,43 @@ describe('units meeting', (): void => {
     expect(contact(one, person)).false;
     moved(soldier);
     expect(contact(one, person)).true;
+  });
+
+  it('makes contact with whoever an add-on’s MakesContact rule names for where a unit stands, computers meeting as they do (civ-clone/plugin-culture#13)', (): void => {
+    const setUp = position([{ human: true }, {}, {}]),
+      [person, one, two] = setUp.players,
+      { square, place } = squares(setUp),
+      moved = (unit: unknown) => setUp.ruleRegistry.process(Moved, unit, null),
+      contact = (a: Player, b: Player) => inContact(setUp.dependencies, a, b),
+      named = new Map<Player, Player[]>();
+
+    // Culture's, say: whoever holds the land the unit stands on, far from any of their units.
+    setUp.ruleRegistry.register(
+      new MakesContact(
+        new Effect((unit: any): Player[] => named.get(unit.player()) ?? [])
+      )
+    );
+
+    // A person's unit, at sea, names a computer player, and the person itself, which is left out.
+    const boat = place(person, square(true));
+
+    named.set(person, [one, person]);
+    moved(boat);
+    expect(contact(person, one)).true;
+    expect(contact(person, two)).false;
+
+    // Two computer players meet through their own meeting, at sea too, deciding as they do.
+    const ship = place(one, square(true));
+
+    named.set(one, [two]);
+    moved(ship);
+    expect(contact(one, two)).true;
+    expect(hasFlag(setUp.dependencies, one, two, COMPUTERS_MET)).true;
+
+    // A computer player's unit names a person.
+    named.set(two, [person]);
+    moved(place(two, square(false)));
+    expect(contact(two, person)).true;
   });
 
   it("withdraws a computer player's units, not its diplomats, from near a person's cities, and counts one home already (`diplo_answer_demand`, `role < 6`, `:1945-1960`)", (): void => {
