@@ -50,6 +50,10 @@ export declare const INCIDENT_OFFERED = 67108864;
 /** `holder`, a computer player, has asked for an audience with `toward`, a person, and it hasn't opened yet: our own
  *  bit, so an audience asked for is kept in a save until it is held (`askAudience`, civ-clone/web-renderer#1850). */
 export declare const AUDIENCE_DUE = 134217728;
+/** `holder` and `toward` have been in contact at some time, whether or not they are now: our own bit, kept in a save
+ *  and never cleared, so the contact an add-on's `MakesContact` makes as a unit is made, or at a turn's start, is first
+ *  contact only, as Civ1's is, and doesn't undo a lapse (`Rules/civsMeet`, civ-clone/plugin-culture#18). */
+export declare const EVER_MET = 268435456;
 /** The bits cleared at the start of every turn (`civ.cpp:7080`, `& 0xff5fbfff`), and our own `COMPUTERS_MET`. */
 export declare const TURN_BITS: number;
 /** What signing a ceasefire, a peace or an alliance clears both ways (`diplo_set_treaty_flags`, `0x2a60`, less war). */

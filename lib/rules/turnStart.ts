@@ -5,6 +5,7 @@ import {
   AUDIENCE_DUE,
   BROKEN,
   CHANGED_THIS_TURN,
+  EVER_MET,
   RECENT_CONTACT,
   TRIBUTE,
   WITHDRAWAL_DEMANDED,
@@ -1543,6 +1544,8 @@ export const loseContact = (
   activeDeclarations(dependencies, War, player, other).forEach((war) =>
     expireSilently(war, player)
   );
+  // They have met, though a pair in contact in a save from before the mark was kept wasn't marked as they met.
+  setBoth(dependencies, player, other, EVER_MET);
   clearBoth(
     dependencies,
     player,

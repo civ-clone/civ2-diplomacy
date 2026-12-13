@@ -1,14 +1,20 @@
 import { TurnStartRules, civsMeet } from './turnStart';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import High from '@civ-clone/core-rule/Priorities/High';
+import Low from '@civ-clone/core-rule/Priorities/Low';
 import Dependencies from '../Dependencies';
 import Effect from '@civ-clone/core-rule/Effect';
 import MakesContact from '@civ-clone/library-diplomacy/Rules/Unit/MakesContact';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import Unit from '@civ-clone/core-unit/Unit';
-import { COMPUTERS_MET, hasFlag, setBoth } from '../flags';
+import UnitCreated from '@civ-clone/core-unit/Rules/Created';
+import { COMPUTERS_MET, EVER_MET, hasFlag, setBoth } from '../flags';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import Interaction from '@civ-clone/core-diplomacy/Interaction';
+import InteractionCreated from '@civ-clone/core-diplomacy/Rules/Interaction/Created';
 import { human, inContact } from '../standing';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import contactOnMove from '@civ-clone/base-diplomacy/lib/contact';
@@ -33,10 +39,21 @@ const barbarian = (player: Player): boolean => {
  *   (`contactOnMove`).
  * - `<prefix>:unit/moved/contact-person`: a computer player's unit meeting a person's makes contact, looked up in the
  *   registry each time, so contact lost is made again.
- * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands makes
- *   first contact with its player, as if their units had met; two computer players meet through `civsMeet`, wherever
- *   the unit is, as the add-on says. Once in contact, players meet only as the original has them meet. Asked on a move
- *   only. None of the original's rules name anyone.
+ * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands, and
+ *   has never been in contact with its player (`EVER_MET`), makes first contact with it, as if their units had met;
+ *   two computer players meet through `civsMeet`, wherever the unit is, as the add-on says. None of the original's
+ *   rules name anyone.
+ *
+ * An add-on's contact is first contact only, once for each pair, as Civ1's is: players who have been in contact meet
+ *  again, after their contact lapses, only as the original has them meet, as their units meet. And as Civ1's is, it is
+ *  asked whether or not the unit moves (civ-clone/plugin-culture#18): a border that grows beside a fortified unit makes
+ *  contact at its player's next turn, not when it next moves.
+ *
+ * - `<prefix>:unit/created/contact-added`: as a unit is made.
+ * - `<prefix>:player/turn-start/contact-added`: at the start of each player's turn, for each of their units, while
+ *   there is anyone left for them to meet, as Civ1's does.
+ * - `<prefix>:interaction/created/ever-met`: two players who make contact, however they do, have met (`EVER_MET`), as
+ *   have two who lose it (`loseContact`), which a pair in contact in a save from before the mark was kept may.
  *
  * Computer players make contact only through `civsMeet`.
  */
@@ -44,7 +61,7 @@ export const movedRules = (
   prefix: string,
   dependencies: Dependencies,
   rules: TurnStartRules
-): Moved[] => {
+): (Moved | UnitCreated | TurnStart | InteractionCreated)[] => {
   const computer = (player: Player): boolean =>
       !human(dependencies, player) && !barbarian(player),
     person = (player: Player): boolean =>
@@ -64,6 +81,53 @@ export const movedRules = (
       ).filter(
         (other: Player): boolean => other !== unit.player() && !barbarian(other)
       ),
+    // Whether `player` and `other` have ever been in contact (`EVER_MET`); a pair in contact now has, in a save made
+    //  before the mark was kept too.
+    everMet = (player: Player, other: Player): boolean =>
+      hasFlag(dependencies, player, other, EVER_MET) ||
+      inContact(dependencies, player, other),
+    // First contact an add-on has `unit` make where it stands, with players it has never been in contact with: two
+    //  computer players meet as the original has them meet (`civsMeet`), on land or at sea, as the add-on says; anyone
+    //  else makes contact. Players who have met go on meeting only as the original's rules have them meet, when their
+    //  units meet.
+    contactAdded = (unit: Unit): void => {
+      const player = unit.player();
+
+      // The barbarians make contact with no one.
+      if (barbarian(player)) {
+        return;
+      }
+
+      added(unit).forEach((other: Player) => {
+        // First contact only.
+        if (everMet(player, other)) {
+          return;
+        }
+
+        // Two computer players meet as the original has them meet, deciding as they do, wherever the unit is.
+        if (computer(player) && computer(other)) {
+          if (
+            hasFlag(dependencies, player, other, COMPUTERS_MET) ||
+            hasFlag(dependencies, other, player, COMPUTERS_MET)
+          ) {
+            return;
+          }
+
+          setBoth(dependencies, player, other, COMPUTERS_MET);
+          civsMeet(dependencies, player, other, rules);
+
+          return;
+        }
+
+        makeContact(
+          dependencies.interactionRegistry,
+          player,
+          other,
+          dependencies.ruleRegistry,
+          dependencies.turn
+        );
+      });
+    },
     {
       canMakeContact,
       besideAnother,
@@ -142,42 +206,52 @@ export const movedRules = (
     ),
     new Moved(
       `${prefix}:unit/moved/contact-added`,
-      // First contact an add-on has a unit make where it stands, asked once a move: two computer players meet as the
-      //  original has them meet (`civsMeet`), on land or at sea, as the add-on says; anyone else makes contact. Players
-      //  already in contact go on meeting only as the original's rules have them meet, when their units meet.
+      // First contact an add-on has a unit make where it stands (`contactAdded`), on a move.
       new Criterion((unit: Unit): boolean => !barbarian(unit.player())),
-      new Effect((unit: Unit): void => {
-        const player = unit.player();
+      new Effect((unit: Unit): void => contactAdded(unit))
+    ),
+    new UnitCreated(
+      `${prefix}:unit/created/contact-added`,
+      // Late, as Civ1's is, so the unit is registered and set up before anyone reads it.
+      new Low(),
+      new Criterion((unit: Unit): boolean => !barbarian(unit.player())),
+      new Effect((unit: Unit): void => contactAdded(unit))
+    ),
+    new TurnStart(
+      `${prefix}:player/turn-start/contact-added`,
+      new Criterion((player: Player): boolean => !barbarian(player)),
+      // Nothing is asked once the player has met every other player with a unit or a city, as Civ1's.
+      new Criterion((player: Player): boolean =>
+        dependencies.playerRegistry
+          .entries()
+          .some(
+            (other: Player): boolean =>
+              other !== player &&
+              !barbarian(other) &&
+              !everMet(player, other) &&
+              (dependencies.unitRegistry.getByPlayer(other).length > 0 ||
+                dependencies.cityRegistry.getByPlayer(other).length > 0)
+          )
+      ),
+      new Effect((player: Player): void =>
+        dependencies.unitRegistry
+          .getByPlayer(player)
+          .forEach((unit: Unit): void => contactAdded(unit))
+      )
+    ),
+    new InteractionCreated(
+      `${prefix}:interaction/created/ever-met`,
+      new Criterion(
+        (interaction: Interaction): boolean => interaction instanceof Contact
+      ),
+      new Effect((interaction: Interaction): void => {
+        const [player, other] = interaction.players();
 
-        added(unit).forEach((other: Player) => {
-          // First contact only: players in contact go on meeting as the original has them meet, when units meet.
-          if (inContact(dependencies, player, other)) {
-            return;
-          }
+        if (player === undefined || other === undefined || player === other) {
+          return;
+        }
 
-          // Two computer players meet as the original has them meet, deciding as they do, wherever the unit is.
-          if (computer(player) && computer(other)) {
-            if (
-              hasFlag(dependencies, player, other, COMPUTERS_MET) ||
-              hasFlag(dependencies, other, player, COMPUTERS_MET)
-            ) {
-              return;
-            }
-
-            setBoth(dependencies, player, other, COMPUTERS_MET);
-            civsMeet(dependencies, player, other, rules);
-
-            return;
-          }
-
-          makeContact(
-            dependencies.interactionRegistry,
-            player,
-            other,
-            dependencies.ruleRegistry,
-            dependencies.turn
-          );
-        });
+        setBoth(dependencies, player, other, EVER_MET);
       })
     ),
   ];
