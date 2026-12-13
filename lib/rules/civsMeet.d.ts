@@ -1,6 +1,8 @@
 import { TurnStartRules } from './turnStart';
 import Dependencies from '../Dependencies';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import UnitCreated from '@civ-clone/core-unit/Rules/Created';
 /**
  * Units meeting (`Moved`):
  *
@@ -14,8 +16,14 @@ import Moved from '@civ-clone/core-unit/Rules/Moved';
  *   registry each time, so contact lost is made again.
  * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands makes
  *   first contact with its player, as if their units had met; two computer players meet through `civsMeet`, wherever
- *   the unit is, as the add-on says. Once in contact, players meet only as the original has them meet. Asked on a move
- *   only. None of the original's rules name anyone.
+ *   the unit is, as the add-on says. Once in contact, players meet only as the original has them meet. None of the
+ *   original's rules name anyone.
+ *
+ * And as Civ1's are, so an add-on's contact is made whether or not the unit moves (civ-clone/plugin-culture#18): a
+ *  border that grows beside a fortified unit makes contact at its player's next turn, not when it next moves.
+ *
+ * - `<prefix>:unit/created/contact-added`: as a unit is made, as `<prefix>:unit/moved/contact-added` does on a move.
+ * - `<prefix>:player/turn-start/contact-added`: at the start of each player's turn, for each of their units.
  *
  * Computer players make contact only through `civsMeet`.
  */
@@ -23,5 +31,5 @@ export declare const movedRules: (
   prefix: string,
   dependencies: Dependencies,
   rules: TurnStartRules
-) => Moved[];
+) => (Moved | UnitCreated | TurnStart)[];
 export default movedRules;

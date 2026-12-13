@@ -61,6 +61,7 @@ import DiplomaticMissions from '@civ-clone/base-unit-trait-diplomatic-missions/D
 import Effect from '@civ-clone/core-rule/Effect';
 import MakesContact from '@civ-clone/library-diplomacy/Rules/Unit/MakesContact';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
+import UnitCreated from '@civ-clone/core-unit/Rules/Created';
 import { COMPUTERS_MET, TURN_BITS } from '../lib/flags';
 import { sendHome, withdrawUnits } from '../lib/effects';
 import {
@@ -1034,6 +1035,48 @@ describe('units meeting', (): void => {
     // A computer player's unit names a person.
     named.set(two, [person]);
     moved(place(two, square(false)));
+    expect(contact(two, person)).true;
+  });
+
+  it('makes the contact an add-on’s MakesContact rule names as a unit is made, and for each unit at its player’s turn start, without its moving (civ-clone/plugin-culture#18)', (): void => {
+    const setUp = position([{ human: true }, {}, {}]),
+      [person, one, two] = setUp.players,
+      { square, place } = squares(setUp),
+      contact = (a: Player, b: Player) => inContact(setUp.dependencies, a, b),
+      named = new Map<Player, Player[]>(),
+      owned = new Map<Player, unknown[]>(),
+      // Only the rule in question, as the rest of the turn's start asks more of these players than they have.
+      rule = <T extends { id(): string | undefined }>(
+        rules: T[],
+        id: string
+      ): T => rules.find((candidate) => candidate.id() === id)!;
+
+    setUp.ruleRegistry.register(
+      new MakesContact(
+        new Effect((unit: any): Player[] => named.get(unit.player()) ?? [])
+      )
+    );
+    (setUp.dependencies.unitRegistry as any).getByPlayer = (player: Player) =>
+      owned.get(player) ?? [];
+
+    // A unit made where a border reaches it.
+    named.set(person, [one]);
+    rule(
+      setUp.ruleRegistry.get(UnitCreated),
+      'civ2-diplomacy:unit/created/contact-added'
+    ).process(place(person, square(false)));
+    expect(contact(person, one)).true;
+
+    // A unit standing still, which a border has grown beside, makes contact at its player's turn start.
+    const fortified = place(two, square(false));
+
+    named.set(two, [person]);
+    owned.set(two, [fortified]);
+    expect(contact(two, person)).false;
+    rule(
+      setUp.ruleRegistry.get(TurnStart),
+      'civ2-diplomacy:player/turn-start/contact-added'
+    ).process(two);
     expect(contact(two, person)).true;
   });
 
