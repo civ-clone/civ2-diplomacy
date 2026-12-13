@@ -1066,12 +1066,11 @@ describe('units meeting', (): void => {
       a: Player,
       b: Player
     ) => inContact(setUp.dependencies, a, b);
-    const createdRule = (setUp: ReturnType<typeof position>) =>
-      setUp.ruleRegistry
-        .get(UnitCreated)
-        .find(
-          (rule) => rule.id() === 'civ2-diplomacy:unit/created/contact-added'
-        )!;
+    // A unit made, or moved, as the game's rules are told of it.
+    const created = (setUp: ReturnType<typeof position>, made: unknown) =>
+      setUp.ruleRegistry.process(UnitCreated, made);
+    const moved = (setUp: ReturnType<typeof position>, unit: unknown) =>
+      setUp.ruleRegistry.process(Moved, unit, null);
 
     it("makes first contact at a player's turn start for a unit that hasn't moved: a computer pair meeting as they do, and a person", (): void => {
       const setUp = position([
@@ -1105,41 +1104,50 @@ describe('units meeting', (): void => {
         [made] = setUp.dependencies.unitRegistry.getByPlayer(one);
 
       named(setUp, new Map([[one, [two]]]));
-      createdRule(setUp).process(made);
+      created(setUp, made);
 
       expect(contact(setUp, one, two)).true;
       expect(hasFlag(setUp.dependencies, one, two, COMPUTERS_MET)).true;
     });
 
-    it("leaves a lapse as it is: two computer players at war lose contact, and their war, though one's unit stands by the other's border", (): void => {
-      const setUp = metAll([{ units: [unit] }, { units: [unit] }], {
-          turn: 32,
-        }),
-        [one, two] = setUp.players;
+    it("leaves a lapse as it is: two computer players at war lose contact, and their war, though one's unit stands by the other's border, in a save from before the mark too", (): void => {
+      for (const fromBefore of [false, true]) {
+        const setUp = metAll([{ units: [unit] }, { units: [unit] }], {
+            turn: 32,
+          }),
+          [one, two] = setUp.players,
+          [mine] = setUp.dependencies.unitRegistry.getByPlayer(one);
 
-      named(
-        setUp,
-        new Map([
-          [one, [two]],
-          [two, [one]],
-        ])
-      );
-      declareWarQuietly(setUp.dependencies, one, two);
-      clearBoth(setUp.dependencies, one, two, RECENT_CONTACT | AGGRESSOR);
-      startTurn(setUp, one);
+        named(
+          setUp,
+          new Map([
+            [one, [two]],
+            [two, [one]],
+          ])
+        );
+        declareWarQuietly(setUp.dependencies, one, two);
+        clearBoth(setUp.dependencies, one, two, RECENT_CONTACT | AGGRESSOR);
 
-      expect(contact(setUp, one, two)).false;
-      expect(atWar(setUp.dependencies, one, two)).false;
-      expect(hasFlag(setUp.dependencies, one, two, RECENT_CONTACT)).false;
+        // A pair in contact in a save made before `EVER_MET` was kept: its `Contact` was loaded, not made.
+        if (fromBefore) {
+          clearBoth(setUp.dependencies, one, two, EVER_MET);
+        }
 
-      // Nor at the next turn's start, nor as a unit is made: they meet again as their units move.
-      setUp.clock.set(33);
-      startTurn(setUp, one);
-      createdRule(setUp).process(
-        setUp.dependencies.unitRegistry.getByPlayer(one)[0]
-      );
+        startTurn(setUp, one);
 
-      expect(contact(setUp, one, two)).false;
+        expect(contact(setUp, one, two)).false;
+        expect(atWar(setUp.dependencies, one, two)).false;
+        expect(hasFlag(setUp.dependencies, one, two, RECENT_CONTACT)).false;
+
+        // Nor at the next turn's start, as a unit is made, or as one moves by the border: they meet again as their
+        //  units meet.
+        setUp.clock.set(33);
+        startTurn(setUp, one);
+        created(setUp, mine);
+        moved(setUp, mine);
+
+        expect(contact(setUp, one, two)).false;
+      }
     });
 
     it('asks nothing at a turn’s start once the player has met everyone', (): void => {
@@ -1169,7 +1177,8 @@ describe('units meeting', (): void => {
       );
       startTurn(setUp, one);
       startTurn(setUp, barbarians);
-      createdRule(setUp).process(
+      created(
+        setUp,
         setUp.dependencies.unitRegistry.getByPlayer(barbarians)[0]
       );
 

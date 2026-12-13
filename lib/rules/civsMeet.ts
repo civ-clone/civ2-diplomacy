@@ -39,20 +39,21 @@ const barbarian = (player: Player): boolean => {
  *   (`contactOnMove`).
  * - `<prefix>:unit/moved/contact-person`: a computer player's unit meeting a person's makes contact, looked up in the
  *   registry each time, so contact lost is made again.
- * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands makes
- *   first contact with its player, as if their units had met; two computer players meet through `civsMeet`, wherever
- *   the unit is, as the add-on says. Once in contact, players meet only as the original has them meet. None of the
- *   original's rules name anyone.
+ * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands, and
+ *   has never been in contact with its player (`EVER_MET`), makes first contact with it, as if their units had met;
+ *   two computer players meet through `civsMeet`, wherever the unit is, as the add-on says. None of the original's
+ *   rules name anyone.
  *
- * And as Civ1's are, so an add-on's first contact is made whether or not the unit moves (civ-clone/plugin-culture#18): a
- *  border that grows beside a fortified unit makes contact at its player's next turn, not when it next moves. These
- *  two make contact only between players who have never been in contact (`EVER_MET`), as Civ1's do: a pair whose
- *  contact has lapsed meets again only as the original has players meet, as their units move.
+ * An add-on's contact is first contact only, once for each pair, as Civ1's is: players who have been in contact meet
+ *  again, after their contact lapses, only as the original has them meet, as their units meet. And as Civ1's is, it is
+ *  asked whether or not the unit moves (civ-clone/plugin-culture#18): a border that grows beside a fortified unit makes
+ *  contact at its player's next turn, not when it next moves.
  *
  * - `<prefix>:unit/created/contact-added`: as a unit is made.
  * - `<prefix>:player/turn-start/contact-added`: at the start of each player's turn, for each of their units, while
  *   there is anyone left for them to meet, as Civ1's does.
- * - `<prefix>:interaction/created/ever-met`: two players who make contact, however they do, have met (`EVER_MET`).
+ * - `<prefix>:interaction/created/ever-met`: two players who make contact, however they do, have met (`EVER_MET`), as
+ *   have two who lose it (`loseContact`), which a pair in contact in a save from before the mark was kept may.
  *
  * Computer players make contact only through `civsMeet`.
  */
@@ -80,16 +81,16 @@ export const movedRules = (
       ).filter(
         (other: Player): boolean => other !== unit.player() && !barbarian(other)
       ),
-    // First contact an add-on has `unit` make where it stands: two computer players meet as the original has them meet
-    //  (`civsMeet`), on land or at sea, as the add-on says; anyone else makes contact. Players already in contact go on
-    //  meeting only as the original's rules have them meet, when their units meet.
     // Whether `player` and `other` have ever been in contact (`EVER_MET`); a pair in contact now has, in a save made
     //  before the mark was kept too.
     everMet = (player: Player, other: Player): boolean =>
       hasFlag(dependencies, player, other, EVER_MET) ||
       inContact(dependencies, player, other),
-    // `firstEver`: only players who have never been in contact, as a unit is made and at a turn's start.
-    contactAdded = (unit: Unit, firstEver: boolean = false): void => {
+    // First contact an add-on has `unit` make where it stands, with players it has never been in contact with: two
+    //  computer players meet as the original has them meet (`civsMeet`), on land or at sea, as the add-on says; anyone
+    //  else makes contact. Players who have met go on meeting only as the original's rules have them meet, when their
+    //  units meet.
+    contactAdded = (unit: Unit): void => {
       const player = unit.player();
 
       // The barbarians make contact with no one.
@@ -98,11 +99,8 @@ export const movedRules = (
       }
 
       added(unit).forEach((other: Player) => {
-        // First contact only: players in contact go on meeting as the original has them meet, when units meet.
-        if (
-          inContact(dependencies, player, other) ||
-          (firstEver && everMet(player, other))
-        ) {
+        // First contact only.
+        if (everMet(player, other)) {
           return;
         }
 
@@ -217,7 +215,7 @@ export const movedRules = (
       // Late, as Civ1's is, so the unit is registered and set up before anyone reads it.
       new Low(),
       new Criterion((unit: Unit): boolean => !barbarian(unit.player())),
-      new Effect((unit: Unit): void => contactAdded(unit, true))
+      new Effect((unit: Unit): void => contactAdded(unit))
     ),
     new TurnStart(
       `${prefix}:player/turn-start/contact-added`,
@@ -238,7 +236,7 @@ export const movedRules = (
       new Effect((player: Player): void =>
         dependencies.unitRegistry
           .getByPlayer(player)
-          .forEach((unit: Unit): void => contactAdded(unit, true))
+          .forEach((unit: Unit): void => contactAdded(unit))
       )
     ),
     new InteractionCreated(
