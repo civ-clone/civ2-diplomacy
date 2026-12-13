@@ -62,7 +62,8 @@ import Effect from '@civ-clone/core-rule/Effect';
 import MakesContact from '@civ-clone/library-diplomacy/Rules/Unit/MakesContact';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
 import UnitCreated from '@civ-clone/core-unit/Rules/Created';
-import { COMPUTERS_MET, TURN_BITS } from '../lib/flags';
+import { COMPUTERS_MET, EVER_MET, TURN_BITS } from '../lib/flags';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import { sendHome, withdrawUnits } from '../lib/effects';
 import {
   lastContact,
@@ -1038,46 +1039,142 @@ describe('units meeting', (): void => {
     expect(contact(two, person)).true;
   });
 
-  it('makes the contact an add-on’s MakesContact rule names as a unit is made, and for each unit at its player’s turn start, without its moving (civ-clone/plugin-culture#18)', (): void => {
-    const setUp = position([{ human: true }, {}, {}]),
-      [person, one, two] = setUp.players,
-      { square, place } = squares(setUp),
-      contact = (a: Player, b: Player) => inContact(setUp.dependencies, a, b),
-      named = new Map<Player, Player[]>(),
-      owned = new Map<Player, unknown[]>(),
-      // Only the rule in question, as the rest of the turn's start asks more of these players than they have.
-      rule = <T extends { id(): string | undefined }>(
-        rules: T[],
-        id: string
-      ): T => rules.find((candidate) => candidate.id() === id)!;
+  describe('an add-on’s MakesContact as a unit is made and at a turn’s start (civ-clone/plugin-culture#18)', (): void => {
+    // A game whose players each have a unit standing still, and an add-on (Culture's borders, say) naming whoever each
+    //  player's units stand beside, with how many times it was asked.
+    const named = (
+      setUp: ReturnType<typeof position>,
+      names: Map<Player, Player[]>
+    ) => {
+      let asked = 0;
 
-    setUp.ruleRegistry.register(
-      new MakesContact(
-        new Effect((unit: any): Player[] => named.get(unit.player()) ?? [])
-      )
-    );
-    (setUp.dependencies.unitRegistry as any).getByPlayer = (player: Player) =>
-      owned.get(player) ?? [];
+      setUp.ruleRegistry.register(
+        new MakesContact(
+          new Effect((unit: any): Player[] => {
+            asked++;
 
-    // A unit made where a border reaches it.
-    named.set(person, [one]);
-    rule(
-      setUp.ruleRegistry.get(UnitCreated),
-      'civ2-diplomacy:unit/created/contact-added'
-    ).process(place(person, square(false)));
-    expect(contact(person, one)).true;
+            return names.get(unit.player()) ?? [];
+          })
+        )
+      );
 
-    // A unit standing still, which a border has grown beside, makes contact at its player's turn start.
-    const fortified = place(two, square(false));
+      return { asked: () => asked };
+    };
+    const unit = { on: 0, attack: 1, defence: 1 };
+    const contact = (
+      setUp: ReturnType<typeof position>,
+      a: Player,
+      b: Player
+    ) => inContact(setUp.dependencies, a, b);
+    const createdRule = (setUp: ReturnType<typeof position>) =>
+      setUp.ruleRegistry
+        .get(UnitCreated)
+        .find(
+          (rule) => rule.id() === 'civ2-diplomacy:unit/created/contact-added'
+        )!;
 
-    named.set(two, [person]);
-    owned.set(two, [fortified]);
-    expect(contact(two, person)).false;
-    rule(
-      setUp.ruleRegistry.get(TurnStart),
-      'civ2-diplomacy:player/turn-start/contact-added'
-    ).process(two);
-    expect(contact(two, person)).true;
+    it("makes first contact at a player's turn start for a unit that hasn't moved: a computer pair meeting as they do, and a person", (): void => {
+      const setUp = position([
+          { human: true, units: [unit] },
+          { units: [unit] },
+          { units: [unit] },
+        ]),
+        [person, one, two] = setUp.players;
+
+      named(
+        setUp,
+        new Map([
+          [one, [two]],
+          [person, [one]],
+        ])
+      );
+      startTurn(setUp, one);
+
+      expect(contact(setUp, one, two)).true;
+      expect(hasFlag(setUp.dependencies, one, two, COMPUTERS_MET)).true;
+      expect(hasFlag(setUp.dependencies, one, two, EVER_MET)).true;
+
+      startTurn(setUp, person);
+
+      expect(contact(setUp, person, one)).true;
+    });
+
+    it('makes first contact as a unit is made, between computer players too', (): void => {
+      const setUp = position([{ units: [unit] }, { units: [unit] }]),
+        [one, two] = setUp.players,
+        [made] = setUp.dependencies.unitRegistry.getByPlayer(one);
+
+      named(setUp, new Map([[one, [two]]]));
+      createdRule(setUp).process(made);
+
+      expect(contact(setUp, one, two)).true;
+      expect(hasFlag(setUp.dependencies, one, two, COMPUTERS_MET)).true;
+    });
+
+    it("leaves a lapse as it is: two computer players at war lose contact, and their war, though one's unit stands by the other's border", (): void => {
+      const setUp = metAll([{ units: [unit] }, { units: [unit] }], {
+          turn: 32,
+        }),
+        [one, two] = setUp.players;
+
+      named(
+        setUp,
+        new Map([
+          [one, [two]],
+          [two, [one]],
+        ])
+      );
+      declareWarQuietly(setUp.dependencies, one, two);
+      clearBoth(setUp.dependencies, one, two, RECENT_CONTACT | AGGRESSOR);
+      startTurn(setUp, one);
+
+      expect(contact(setUp, one, two)).false;
+      expect(atWar(setUp.dependencies, one, two)).false;
+      expect(hasFlag(setUp.dependencies, one, two, RECENT_CONTACT)).false;
+
+      // Nor at the next turn's start, nor as a unit is made: they meet again as their units move.
+      setUp.clock.set(33);
+      startTurn(setUp, one);
+      createdRule(setUp).process(
+        setUp.dependencies.unitRegistry.getByPlayer(one)[0]
+      );
+
+      expect(contact(setUp, one, two)).false;
+    });
+
+    it('asks nothing at a turn’s start once the player has met everyone', (): void => {
+      const setUp = metAll([{ units: [unit] }, { units: [unit] }], {
+          turn: 33,
+        }),
+        [one, two] = setUp.players,
+        { asked } = named(setUp, new Map([[one, [two]]]));
+
+      startTurn(setUp, one);
+
+      expect(asked()).equal(0);
+      expect(contact(setUp, one, two)).true;
+    });
+
+    it('makes no contact for or with the barbarians', (): void => {
+      const setUp = position([{ units: [unit] }, { units: [unit] }]),
+        [one, barbarians] = setUp.players;
+
+      barbarians.setCivilization(new Barbarian());
+      named(
+        setUp,
+        new Map([
+          [one, [barbarians]],
+          [barbarians, [one]],
+        ])
+      );
+      startTurn(setUp, one);
+      startTurn(setUp, barbarians);
+      createdRule(setUp).process(
+        setUp.dependencies.unitRegistry.getByPlayer(barbarians)[0]
+      );
+
+      expect(contact(setUp, one, barbarians)).false;
+    });
   });
 
   it("withdraws a computer player's units, not its diplomats, from near a person's cities, and counts one home already (`diplo_answer_demand`, `role < 6`, `:1945-1960`)", (): void => {
