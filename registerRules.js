@@ -20,7 +20,6 @@ const talks_2 = require("./lib/talks");
 const turnStart_1 = require("./lib/rules/turnStart");
 const launch_1 = require("./lib/rules/launch");
 const civsMeet_1 = require("./lib/rules/civsMeet");
-const sightingRules_1 = require("@civ-clone/base-diplomacy-interaction-contact/sightingRules");
 const espionage_1 = require("./lib/rules/espionage");
 exports.PREFIX = 'civ2-diplomacy';
 // The rules base-diplomacy's assemblers make that Civilization II keeps: registering each step of a negotiation, and
@@ -35,8 +34,7 @@ const kept = (rules, ...names) => rules.filter((rule) => names.some((name) => ru
  * - reputation: lost by breaking treaties, recovered on schedule;
  * - the Senate, on a roll kept each turn;
  * - ceasefires, alliances and two computer players meeting, at the start of each turn;
- * - contact when units meet, when talks open and when an embassy is made;
- * - a sighting of each city's holder and founder by every player that has seen it, which isn't contact.
+ * - contact when units meet, when talks open and when an embassy is made.
  */
 const getRules = (dependencies, game) => {
     const read = (0, readers_1.default)(dependencies), random = game.rng, meeting = (0, talks_2.default)({ dependencies, random }), republican = (player) => (0, senate_2.senateGovernment)(dependencies, player) !== 'none', pairs = {
@@ -67,17 +65,6 @@ const getRules = (dependencies, game) => {
         ...(0, espionage_1.incidentOfferRules)(exports.PREFIX, dependencies),
         ...(0, espionage_1.defeatedRules)(exports.PREFIX, dependencies),
         ...(0, launch_1.launchRules)(exports.PREFIX, dependencies),
-        // A Sighting for every city a player has seen, as Civilization's rules keep (civ-clone/web-renderer#2042): who it
-        //  may name, from a save alone. Without the players' maps (a test's), none.
-        ...(dependencies.playerWorldRegistry === undefined
-            ? []
-            : (0, sightingRules_1.default)(exports.PREFIX, {
-                cityRegistry: dependencies.cityRegistry,
-                interactionRegistry: dependencies.interactionRegistry,
-                playerWorldRegistry: dependencies.playerWorldRegistry,
-                ruleRegistry: dependencies.ruleRegistry,
-                turn: dependencies.turn,
-            })),
         new SenateIntervenes_1.default(RuleIds_1.SENATE_RULE, new Effect_1.default((player, other, context) => (0, senate_1.civ2SenateIntervenes)(dependencies, player, other, context))),
     ];
 };
