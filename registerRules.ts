@@ -32,6 +32,7 @@ import talks from './lib/talks';
 import { turnStartRules } from './lib/rules/turnStart';
 import { launchRules } from './lib/rules/launch';
 import civsMeetRules from './lib/rules/civsMeet';
+import sightingRules from '@civ-clone/base-diplomacy-interaction-contact/sightingRules';
 import agentLostRules, {
   defeatedRules,
   incidentOfferRules,
@@ -58,7 +59,8 @@ const kept = <T extends Rule<any, any>>(rules: T[], ...names: string[]): T[] =>
  * - reputation: lost by breaking treaties, recovered on schedule;
  * - the Senate, on a roll kept each turn;
  * - ceasefires, alliances and two computer players meeting, at the start of each turn;
- * - contact when units meet, when talks open and when an embassy is made.
+ * - contact when units meet, when talks open and when an embassy is made;
+ * - a sighting of each city's holder and founder by every player that has seen it, which isn't contact.
  */
 export const getRules = (
   dependencies: Dependencies,
@@ -101,6 +103,17 @@ export const getRules = (
     ...incidentOfferRules(PREFIX, dependencies),
     ...defeatedRules(PREFIX, dependencies),
     ...launchRules(PREFIX, dependencies),
+    // A Sighting for every city a player has seen, as Civilization's rules keep (civ-clone/web-renderer#2042): who it
+    //  may name, from a save alone. Without the players' maps (a test's), none.
+    ...(dependencies.playerWorldRegistry === undefined
+      ? []
+      : sightingRules(PREFIX, {
+          cityRegistry: dependencies.cityRegistry,
+          interactionRegistry: dependencies.interactionRegistry,
+          playerWorldRegistry: dependencies.playerWorldRegistry,
+          ruleRegistry: dependencies.ruleRegistry,
+          turn: dependencies.turn,
+        })),
     new SenateIntervenes(
       SENATE_RULE,
       new Effect((player: Player, other: Player | null, context): boolean =>
