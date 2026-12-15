@@ -18,6 +18,7 @@ import position, {
   take,
 } from './lib/position';
 import {
+  AGGRESSOR,
   AUDIENCE_DUE,
   MET_THIS_TURN,
   NUCLEAR_THREAT,
@@ -52,6 +53,7 @@ import {
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 import SenateRecord from '../Records/SenateRecord';
+import GreatWall from '@civ-clone/base-wonder-great-wall/GreatWall';
 import UnitedNations from '@civ-clone/base-wonder-unitednations/UnitedNations';
 import { expect } from 'chai';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
@@ -1239,6 +1241,46 @@ describe('what the computer player says, as the original has it', (): void => {
     expect((await greeted('peace', true, true)).first).eql([
       DIALOGUE.nuclearWeapons,
       `${DIALOGUE.yourNukes}.2`,
+    ]);
+  });
+
+  it('curses the Great Wall or the United Nations that holds back its aggression, short of an alliance (`:3884-3894`, civ-clone/web-renderer#1990)', async (): Promise<void> => {
+    // An aggressor toward the person, at its own audience or at talks the person opens: what it says, with the person
+    //  owning `wonders`.
+    const cursed = async (
+      wonders: (typeof GreatWall | typeof UnitedNations)[],
+      treaty: 'peace' | 'alliance' = 'peace',
+      computerLed = true
+    ) => {
+      const setUp = meet({ wonders }, {}, treaty, 40);
+
+      setFlag(setUp.dependencies, setUp.ai, setUp.human, AGGRESSOR);
+
+      return (
+        await lines(
+          computerLed
+            ? new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry)
+            : opened(setUp),
+          setUp.human
+        )
+      )
+        .map((line) => line.key())
+        .filter((key) => key.startsWith('civ2.accursed'));
+    };
+
+    expect(await cursed([GreatWall])).eql([DIALOGUE.accursedWall]);
+    expect(await cursed([UnitedNations])).eql([DIALOGUE.accursedUnitedNations]);
+    // Both: the Great Wall's line.
+    expect(await cursed([GreatWall, UnitedNations])).eql([
+      DIALOGUE.accursedWall,
+    ]);
+    // Neither: its aggression isn't held back, so it has nothing to curse.
+    expect(await cursed([])).eql([]);
+    // An ally doesn't curse them.
+    expect(await cursed([GreatWall], 'alliance')).eql([]);
+    // At talks the person opens, it curses them too, as the original's emissary is then always received.
+    expect(await cursed([GreatWall], 'peace', false)).eql([
+      DIALOGUE.accursedWall,
     ]);
   });
 });

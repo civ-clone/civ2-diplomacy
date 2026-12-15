@@ -35,6 +35,8 @@ export declare const DIALOGUE: {
   yourNukes: string;
   notoriousBig: string;
   notoriousSmall: string;
+  accursedWall: string;
+  accursedUnitedNations: string;
 };
 /** The computer player's business, in the original's order. */
 export declare const AGENDA: {
@@ -47,6 +49,7 @@ export declare const AGENDA: {
   tech: number;
   dismissal: number;
   threat: number;
+  curse: number;
   alliance: number;
   ceasefire: number;
   peace: number;

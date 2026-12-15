@@ -180,6 +180,10 @@ export const DIALOGUE = {
   //  civilization (civ-clone/web-renderer#1944).
   notoriousBig: 'civ2.notorious-big',
   notoriousSmall: 'civ2.notorious-small',
+  // Its aggression held back by the person's Great Wall (`ACCURSEDWALL`) or, without it, the United Nations
+  //  (`ACCURSEDUN`), it curses the Wonder (`:3884-3894`, civ-clone/web-renderer#1990).
+  accursedWall: 'civ2.accursed-wall',
+  accursedUnitedNations: 'civ2.accursed-un',
 };
 
 const ENDING = [
@@ -209,12 +213,14 @@ export const AGENDA = {
   tech: 6,
   dismissal: 7,
   threat: 8,
-  alliance: 9,
-  ceasefire: 10,
-  peace: 11,
+  // Its aggression held back by the person's Great Wall or United Nations, short of an alliance (`:3884-3894`).
+  curse: 9,
+  alliance: 10,
+  ceasefire: 11,
+  peace: 12,
   // `diplo_meet_greet`, once no treaty was made.
-  welcome: 12,
-  done: 13,
+  welcome: 13,
+  done: 14,
 };
 
 export interface Sides {
@@ -982,6 +988,23 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           // Still aggressive: it says nothing more (`if (ai_aggressive) return`).
           return end();
         }
+      }
+
+      if (
+        item === AGENDA.curse &&
+        evaluation.suppressedAggression &&
+        !alliance
+      ) {
+        return tag(
+          say(
+            computer,
+            ownsWonder(dependencies, person, 'great-wall')
+              ? DIALOGUE.accursedWall
+              : DIALOGUE.accursedUnitedNations,
+            negotiation
+          ),
+          item
+        );
       }
 
       if (item === AGENDA.alliance) {
@@ -2290,15 +2313,6 @@ export const talks = ({ dependencies, random }: TalksRules) => {
     }
 
     if (first !== null && agendaItems.get(first) !== AGENDA.welcome) {
-      return true;
-    }
-
-    // Its aggression held back by the person's Great Wall or United Nations, it sends its emissary to curse them
-    //  (`:3884-3894`; the curse itself isn't said here).
-    if (
-      meeting.evaluation.suppressedAggression &&
-      !allied(dependencies, meeting.sides.computer, meeting.sides.person)
-    ) {
       return true;
     }
 
