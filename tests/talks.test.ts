@@ -1245,10 +1245,12 @@ describe('what the computer player says, as the original has it', (): void => {
   });
 
   it('curses the Great Wall or the United Nations that holds back its aggression, short of an alliance (`:3884-3894`, civ-clone/web-renderer#1990)', async (): Promise<void> => {
-    // An aggressor toward the person at its own audience: what it says, with the person owning `wonders`.
+    // An aggressor toward the person, at its own audience or at talks the person opens: what it says, with the person
+    //  owning `wonders`.
     const cursed = async (
       wonders: (typeof GreatWall | typeof UnitedNations)[],
-      treaty: 'peace' | 'alliance' = 'peace'
+      treaty: 'peace' | 'alliance' = 'peace',
+      computerLed = true
     ) => {
       const setUp = meet({ wonders }, {}, treaty, 40);
 
@@ -1256,7 +1258,9 @@ describe('what the computer player says, as the original has it', (): void => {
 
       return (
         await lines(
-          new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry),
+          computerLed
+            ? new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry)
+            : opened(setUp),
           setUp.human
         )
       )
@@ -1274,6 +1278,10 @@ describe('what the computer player says, as the original has it', (): void => {
     expect(await cursed([])).eql([]);
     // An ally doesn't curse them.
     expect(await cursed([GreatWall], 'alliance')).eql([]);
+    // At talks the person opens, it curses them too, as the original's emissary is then always received.
+    expect(await cursed([GreatWall], 'peace', false)).eql([
+      DIALOGUE.accursedWall,
+    ]);
   });
 });
 
