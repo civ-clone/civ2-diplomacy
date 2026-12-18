@@ -1,3 +1,4 @@
+import BeforeCarriedOut from '@civ-clone/core-diplomacy/Rules/Proposal/BeforeCarriedOut';
 import { Talks } from '../talks';
 import Accepted from '@civ-clone/core-diplomacy/Rules/Proposal/Accepted';
 import Advance from '@civ-clone/core-science/Advance';
@@ -69,6 +70,14 @@ export declare const interactionRules: (
  * What the talks' answers do (`Resolved`): treaties, payments, wars and maps. The attitude each costs is in
  *  `attitudeRules`.
  */
+/**
+ * `<prefix>:deal/before-carried-out/note-ceasefire`: a peace signed during a ceasefire still carries it, so it is noted
+ *  before the peace is made and the ceasefire ends.
+ */
+export declare const beforeCarriedOutRules: (
+  prefix: string,
+  dependencies: Dependencies
+) => BeforeCarriedOut[];
 export declare const resolvedRules: (
   prefix: string,
   dependencies: Dependencies,

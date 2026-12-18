@@ -17,6 +17,7 @@ const readers_1 = require("./lib/readers");
 const senate_2 = require("./lib/senate");
 const numbers_1 = require("./lib/numbers");
 const talks_2 = require("./lib/talks");
+const terms_1 = require("./lib/rules/terms");
 const turnStart_1 = require("./lib/rules/turnStart");
 const launch_1 = require("./lib/rules/launch");
 const civsMeet_1 = require("./lib/rules/civsMeet");
@@ -50,6 +51,8 @@ const getRules = (dependencies, game) => {
         ...(0, talks_1.stepRules)(meeting),
         ...(0, talks_1.proposalAvailableRules)(exports.PREFIX, dependencies, republican),
         ...(0, mayNegotiate_1.default)(exports.PREFIX, dependencies, read.isHuman, numbers_1.spacing),
+        ...(0, terms_1.default)(exports.PREFIX, dependencies, game.engine, random),
+        ...(0, talks_1.beforeCarriedOutRules)(exports.PREFIX, dependencies),
         ...(0, talks_1.resolvedRules)(exports.PREFIX, dependencies, game.engine, random),
         ...(0, talks_1.attitudeRules)(exports.PREFIX, dependencies),
         ...(0, talks_1.dialogueRules)(exports.PREFIX, dependencies, game.engine, random),
@@ -69,7 +72,10 @@ const getRules = (dependencies, game) => {
     ];
 };
 exports.getRules = getRules;
-const register = (game) => game.rules.register(...(0, exports.getRules)((0, dependenciesOf_1.default)(game), game));
+const register = (game) => {
+    (0, terms_1.registerTerms)(game);
+    game.rules.register(...(0, exports.getRules)((0, dependenciesOf_1.default)(game), game));
+};
 exports.register = register;
 // The plugin loader imports each package for this side effect, as civ1-diplomacy's.
 (0, exports.register)(core_game_1.defaultGame);

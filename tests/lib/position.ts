@@ -18,6 +18,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
 import Unit from '@civ-clone/core-unit/Unit';
 import { getRules } from '../../registerRules';
+import termsIn from './termsIn';
 
 // A hand-built position, as base-diplomacy's tests have it: who has what where, with stand-ins for everything the
 //  rules only read. Land masses are lists of stand-in tiles; a unit or city is on one of them, or at sea.
@@ -196,6 +197,7 @@ export const position = (
     engine = { emit: (...args: unknown[]) => emitted.push(args) } as any;
 
   if (registerRules) {
+    termsIn(dependencies);
     ruleRegistry.register(...getRules(dependencies, { engine, rng: random }));
   }
 

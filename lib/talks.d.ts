@@ -130,7 +130,6 @@ export interface Outcome {
   withdraws?: boolean;
   war?: boolean;
   cancelsAlliance?: boolean;
-  alsoTakes?: Advance[];
 }
 /** What answering `action` brings, if anything (`Outcome`). */
 export declare const outcomeOf: (action: object) => Outcome;
