@@ -1337,8 +1337,9 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         }
 
         const everything = [
-          ...(gold(dependencies, computer) > 0
-            ? [new Gold(gold(dependencies, computer))]
+          // Whole gold, as a deal takes no part of one.
+          ...(gold(dependencies, computer) >= 1
+            ? [new Gold(Math.floor(gold(dependencies, computer)))]
             : []),
           ...(survey(dependencies, computer, person).wanted !== null
             ? allAdvancesLacked(computer, person)

@@ -487,10 +487,6 @@ const meetingFor = (proposal: IProposal): Meeting | null =>
   meetingOf(proposal.negotiation());
 
 /**
- * What the talks' answers do (`Resolved`): treaties, payments, wars and maps. The attitude each costs is in
- *  `attitudeRules`.
- */
-/**
  * `<prefix>:deal/before-carried-out/note-ceasefire`: a peace signed during a ceasefire still carries it, so it is noted
  *  before the peace is made and the ceasefire ends.
  */
@@ -522,6 +518,10 @@ export const beforeCarriedOutRules = (
   ),
 ];
 
+/**
+ * What the talks' answers do (`Resolved`) beyond the deal an answer carries: what nobody agreed to, the meeting itself,
+ *  and patience. The attitude each costs is in `attitudeRules`.
+ */
 export const resolvedRules = (
   prefix: string,
   dependencies: Dependencies,

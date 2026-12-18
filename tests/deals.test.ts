@@ -23,11 +23,23 @@ import { makePeace } from '@civ-clone/base-diplomacy/lib/declareWar';
 import { proposals } from '../lib/proposals';
 import { recordContact } from '@civ-clone/base-diplomacy/lib/lastContact';
 
-// A person, a computer player and a third player, with a meeting between the first two.
-const meeting = (feeling = 40) => {
+// A person, a computer player and a third player, with a meeting between the first two. With `armed`, the person has the
+//  only army that can attack, beside the computer player's city.
+const meeting = (feeling = 40, armed = false) => {
   const setUp = position([
-      { human: true, gold: 1000, advances: [Bronze] },
-      { gold: 1000, advances: [Wheel] },
+      {
+        human: true,
+        gold: 1000,
+        advances: [Bronze],
+        cities: [0],
+        units: armed ? [{ on: 0, attack: 8, defence: 2 }] : [],
+      },
+      {
+        gold: 1000,
+        advances: [Wheel],
+        cities: [0],
+        units: armed ? [{ on: 0, attack: 0, defence: 1 }] : [],
+      },
       {},
     ]),
     { dependencies, interactionRegistry, players, ruleRegistry } = setUp,
@@ -166,10 +178,9 @@ describe('deals', (): void => {
   });
 
   it('agrees to a demand with what the computer player chooses to give', async (): Promise<void> => {
-    const setUp = meeting(40),
+    const setUp = meeting(40, true),
       { computer, dependencies, gold, negotiation, person, said } = setUp;
 
-    // Afraid: the person has the only army, and it is behind.
     const demand = await putTo(setUp, 'DemandTribute');
 
     expect(demand).instanceof(DemandTribute);
@@ -177,17 +188,16 @@ describe('deals', (): void => {
     const [reply] = negotiation.nextSteps(),
       before = gold.get(person)!;
 
-    if (reply instanceof Accept) {
-      const given = reply.deal()!;
+    expect(reply).instanceof(Accept);
 
-      expect(
-        said(given.terms()).every((term) => term.endsWith('computer to person'))
-      ).true;
-    }
+    const given = said((reply as Accept).deal()!.terms());
+
+    expect(given).not.empty;
+    expect(given.every((term) => term.endsWith('computer to person'))).true;
 
     await answer(reply as Accept, dependencies.ruleRegistry);
 
-    expect(gold.get(person)! >= before).true;
+    expect(gold.get(person)! > before).true;
     expect(gold.get(computer)! + gold.get(person)!).equal(2000);
   });
 

@@ -70,10 +70,6 @@ export declare const interactionRules: (
   talks: Talks
 ) => InteractionRule[];
 /**
- * What the talks' answers do (`Resolved`): treaties, payments, wars and maps. The attitude each costs is in
- *  `attitudeRules`.
- */
-/**
  * `<prefix>:deal/before-carried-out/note-ceasefire`: a peace signed during a ceasefire still carries it, so it is noted
  *  before the peace is made and the ceasefire ends.
  */
@@ -81,6 +77,10 @@ export declare const beforeCarriedOutRules: (
   prefix: string,
   dependencies: Dependencies
 ) => BeforeCarriedOut[];
+/**
+ * What the talks' answers do (`Resolved`) beyond the deal an answer carries: what nobody agreed to, the meeting itself,
+ *  and patience. The attitude each costs is in `attitudeRules`.
+ */
 export declare const resolvedRules: (
   prefix: string,
   dependencies: Dependencies,
