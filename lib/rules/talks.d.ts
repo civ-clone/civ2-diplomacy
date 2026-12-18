@@ -1,3 +1,4 @@
+import BeforeCarriedOut from '@civ-clone/core-diplomacy/Rules/Proposal/BeforeCarriedOut';
 import { Talks } from '../talks';
 import Accepted from '@civ-clone/core-diplomacy/Rules/Proposal/Accepted';
 import Advance from '@civ-clone/core-science/Advance';
@@ -30,8 +31,11 @@ export declare const computerStepDescription: Description;
  *  owner of Marco Polo's asks a quarter more tribute.
  */
 export declare const beginDescription: Description;
-/** The talks' `Step` rules: the computer player's step, then each of the person's choices. */
-export declare const stepRules: (talks: Talks) => Step[];
+/**
+ * The talks' `Step` rules: the computer player's step (`<prefix>:negotiation/step/computer`), then each of the person's
+ *  choices (`<prefix>:negotiation/step/person/<n>`, from 0).
+ */
+export declare const stepRules: (prefix: string, talks: Talks) => Step[];
 /**
  * Which of the person's proposals the menu offers (`diplo_proposal_menu`, `diplomacy.cpp:2732`): an alliance at peace;
  *  peace when not at peace; asking an ally for help and cancelling an alliance when allied; tribute when not allied and
@@ -66,8 +70,16 @@ export declare const interactionRules: (
   talks: Talks
 ) => InteractionRule[];
 /**
- * What the talks' answers do (`Resolved`): treaties, payments, wars and maps. The attitude each costs is in
- *  `attitudeRules`.
+ * `<prefix>:deal/before-carried-out/note-ceasefire`: a peace signed during a ceasefire still carries it, so it is noted
+ *  before the peace is made and the ceasefire ends.
+ */
+export declare const beforeCarriedOutRules: (
+  prefix: string,
+  dependencies: Dependencies
+) => BeforeCarriedOut[];
+/**
+ * What the talks' answers do (`Resolved`) beyond the deal an answer carries: what nobody agreed to, the meeting itself,
+ *  and patience. The attitude each costs is in `attitudeRules`.
  */
 export declare const resolvedRules: (
   prefix: string,

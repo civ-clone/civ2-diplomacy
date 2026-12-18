@@ -35,6 +35,24 @@ A meeting between a computer player and a person, whoever opens it (`Negotiation
 
 Two computer players don't talk: they meet when their units do (`Rules/civsMeet`, `diplo_civs_meet`): advances swapped and peace, an alliance against a third, or war, with a person allied to either called to help.
 
+## What the talks agree (`lib/proposals`, `lib/rules/terms`)
+
+Every proposal puts a `core-deal` `Deal`, made in `lib/proposals`: a treaty is a term each way, a tribute, a gift or a
+sale is what each side hands over, an exchange leaves the person to pick, and a concession carries the treaty or the
+war it comes with. An ask says which proposal it is `about`. A computer player that gives what it chooses to (tribute,
+an ally's help) accepts with that deal in place of the one put.
+
+The steps have ids, so an add-on can replace them: `civ2-diplomacy:negotiation/step/computer`, and one for each of the
+person's choices, `civ2-diplomacy:negotiation/step/person/<n>`.
+
+`termRules` are this game's rules for the terms (`civ2-diplomacy:deal/…`): which may be put in its talks, the order
+things are handed over in, and what else comes of each, such as the reputation an alliance cancelled costs or a war for
+hire being found out. The terms' own effects are the `base-deal-term-*` packages', which `registerTerms(game)` adds for
+a game that hasn't got them. A deal that can't be carried out lapses, and the talks end.
+
+What nobody agreed to isn't in a deal, and is still the `Resolved` rules': a treaty signed over a refusal (the Great
+Wall, the United Nations), the ceasefire that comes with tribute, units pulled back with a refusal.
+
 ## Attitude and reputation (`lib/relations`)
 
 `attitude(registries)` (0 the warmest to 100 the coldest, per direction) and `reputation(registries)` (0 the best),

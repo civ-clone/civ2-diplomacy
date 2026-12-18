@@ -1,3 +1,4 @@
+import BeforeCarriedOut from '@civ-clone/core-diplomacy/Rules/Proposal/BeforeCarriedOut';
 import {
   AGENDA,
   DIALOGUE,
@@ -21,13 +22,10 @@ import {
   CHANGED_THIS_TURN,
   HOSTILE_INTENT,
   INCIDENT,
-  MERCENARY,
   MET_THIS_TURN,
   NUCLEAR_THREAT,
-  RECENT_CONTACT,
   SIGNING_CLEARS,
   TRIBUTE,
-  WAR_THIS_TURN,
   WITHDRAWAL_DEMANDED,
   clearBoth,
   clearFlag,
@@ -47,13 +45,10 @@ import {
   treaty,
 } from '../standing';
 import {
-  declareWarFor,
   declareWarQuietly,
   endAlliance,
-  expelUnits,
   formAlliance,
   makeTreatyPeace,
-  sendHome,
   withdrawUnits,
   signCeasefire,
   signPeace,
@@ -68,7 +63,6 @@ import Advance from '@civ-clone/core-science/Advance';
 import AskAlly from '@civ-clone/library-diplomacy/Proposals/AskAlly';
 import CancelAlliance from '@civ-clone/library-diplomacy/Proposals/CancelAlliance';
 import Ceasefire from '@civ-clone/base-diplomacy-declaration-ceasefire/Ceasefire';
-import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
 import Declined from '@civ-clone/core-diplomacy/Rules/Proposal/Declined';
@@ -99,15 +93,11 @@ import ProposalAvailable from '@civ-clone/base-diplomacy/Rules/ProposalAvailable
 import ProposeAlliance from '@civ-clone/library-diplomacy/Proposals/ProposeAlliance';
 import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import Resolved from '@civ-clone/core-diplomacy/Rules/Proposal/Resolved';
-import SellAdvance from '@civ-clone/library-diplomacy/Proposals/SellAdvance';
 import ShareMaps from '@civ-clone/library-diplomacy/Proposals/ShareMaps';
 import Step from '@civ-clone/core-diplomacy/Rules/Negotiation/Step';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Terminated from '@civ-clone/core-diplomacy/Rules/Negotiation/Terminated';
 import Unit from '@civ-clone/core-unit/Unit';
-import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
-import Never from '@civ-clone/core-diplomacy/Expiries/Never';
-import { hasVendetta } from '@civ-clone/library-diplomacy/lib/holds';
 import { EIFFEL_TOWER_PATIENCE, PACIFYING_ATTITUDE } from '../evaluate';
 import Description from '@civ-clone/core-rule/Description';
 import { diplomaticWonders, pacifies } from '../wonders';
@@ -115,7 +105,6 @@ import { Writing } from '@civ-clone/civ2-science/Advances';
 import { activeDeclarations } from '@civ-clone/base-diplomacy/lib/declareWar';
 import { answered } from '../callForHelp';
 import { advanceValue, survey } from '../survey';
-import { give } from '@civ-clone/base-diplomacy/lib/knowledge';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import { makeCeasefire } from '@civ-clone/base-diplomacy/lib/declareWar';
@@ -123,9 +112,7 @@ import { madeToDeclareWar } from '../relations';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
 import { recordContact } from '@civ-clone/base-diplomacy/lib/lastContact';
 import { senateScandal } from '../senate';
-import { shareMaps } from '@civ-clone/base-diplomacy/lib/shareMaps';
 import { unitTerms } from '../units';
-import { takeIntruders } from '../border';
 
 declare global {
   interface ChoiceMetaDataMap {
@@ -195,8 +182,11 @@ export const beginDescription = new Description(
   { type: 'tribute_demand', subject: MarcoPolosEmbassy, step: 'more' }
 );
 
-/** The talks' `Step` rules: the computer player's step, then each of the person's choices. */
-export const stepRules = (talks: Talks): Step[] => {
+/**
+ * The talks' `Step` rules: the computer player's step (`<prefix>:negotiation/step/computer`), then each of the person's
+ *  choices (`<prefix>:negotiation/step/person/<n>`, from 0).
+ */
+export const stepRules = (prefix: string, talks: Talks): Step[] => {
   const computerSteps = new WeakMap<
       Negotiation,
       { key: string; value: IAction | null }
@@ -211,6 +201,7 @@ export const stepRules = (talks: Talks): Step[] => {
 
   return [
     new Step(
+      `${prefix}:negotiation/step/computer`,
       new Criterion(
         (negotiation: Negotiation): boolean =>
           computerStep(negotiation) !== null
@@ -224,6 +215,7 @@ export const stepRules = (talks: Talks): Step[] => {
       { length: PERSON_STEPS },
       (_, index) =>
         new Step(
+          `${prefix}:negotiation/step/person/${index}`,
           new Criterion(
             (negotiation: Negotiation): boolean =>
               personStep(negotiation, index) !== null
@@ -495,8 +487,40 @@ const meetingFor = (proposal: IProposal): Meeting | null =>
   meetingOf(proposal.negotiation());
 
 /**
- * What the talks' answers do (`Resolved`): treaties, payments, wars and maps. The attitude each costs is in
- *  `attitudeRules`.
+ * `<prefix>:deal/before-carried-out/note-ceasefire`: a peace signed during a ceasefire still carries it, so it is noted
+ *  before the peace is made and the ceasefire ends.
+ */
+export const beforeCarriedOutRules = (
+  prefix: string,
+  dependencies: Dependencies
+): BeforeCarriedOut[] => [
+  new BeforeCarriedOut(
+    `${prefix}:deal/before-carried-out/note-ceasefire`,
+    new Criterion((proposal: IProposal): boolean => {
+      const meeting = meetingFor(proposal);
+
+      return (
+        meeting !== null &&
+        proposal instanceof OfferPeace &&
+        activeDeclarations(
+          dependencies,
+          Ceasefire,
+          meeting.sides.computer,
+          meeting.sides.person
+        ).length > 0
+      );
+    }),
+    new Effect((proposal: IProposal): void => {
+      const { computer, person } = meetingFor(proposal)!.sides;
+
+      setBoth(dependencies, computer, person, CEASEFIRE_LINGERS);
+    })
+  ),
+];
+
+/**
+ * What the talks' answers do (`Resolved`) beyond the deal an answer carries: what nobody agreed to, the meeting itself,
+ *  and patience. The attitude each costs is in `attitudeRules`.
  */
 export const resolvedRules = (
   prefix: string,
@@ -504,7 +528,7 @@ export const resolvedRules = (
   engine: Engine,
   random: () => number
 ): Resolved[] => {
-  const { clientRegistry, playerResearchRegistry, turn } = dependencies,
+  const { turn } = dependencies,
     resolved = (
       name: string,
       applies: (
@@ -541,15 +565,6 @@ export const resolvedRules = (
         resolution instanceof Accept &&
         proposal instanceof ProposalType &&
         proposal.by() === meeting.sides[side],
-    declined =
-      (
-        ProposalType: new (...args: any[]) => IProposal,
-        side: 'computer' | 'person'
-      ) =>
-      (resolution: IResolution, proposal: IProposal, meeting: Meeting) =>
-        resolution instanceof Decline &&
-        proposal instanceof ProposalType &&
-        proposal.by() === meeting.sides[side],
     item = (proposal: IProposal) => agendaItemOf(proposal),
     paid = (meeting: Meeting) => {
       meeting.paid = true;
@@ -583,57 +598,9 @@ export const resolvedRules = (
         attitude(dependencies).adjust(computer, person, 100, 'help-refused');
         answered(dependencies, computer, person);
       }
-    },
-    // The person picks one of the computer player's advances (`civ_steal_advance`).
-    personPicks = async (
-      resolution: IResolution,
-      meeting: Meeting
-    ): Promise<void> => {
-      const { computer, person } = meeting.sides,
-        research = playerResearchRegistry.getByPlayer(person),
-        choices = playerResearchRegistry
-          .getByPlayer(computer)
-          .complete()
-          .map((advance: Advance) => advance.sourceClass<typeof Advance>())
-          .filter((Type) => !Type.repeatable && !research.completed(Type));
-
-      if (choices.length === 0) {
-        return;
-      }
-
-      const chosen = await clientRegistry
-        .getByPlayer(person)
-        .chooseFromList(
-          new ChoiceMeta(choices, 'diplomacy.exchange-knowledge', resolution)
-        );
-
-      research.addAdvance(chosen);
     };
 
   return [
-    // Before peace is made (and the ceasefire it supersedes ends): a peace signed during a ceasefire still carries it.
-    resolved(
-      'note-ceasefire',
-      (resolution, proposal) =>
-        resolution instanceof Accept && proposal instanceof OfferPeace,
-      (resolution, proposal, meeting) => {
-        if (
-          activeDeclarations(
-            dependencies,
-            Ceasefire,
-            meeting.sides.computer,
-            meeting.sides.person
-          ).length > 0
-        ) {
-          setBoth(
-            dependencies,
-            meeting.sides.computer,
-            meeting.sides.person,
-            CEASEFIRE_LINGERS
-          );
-        }
-      }
-    ),
     // Treaties: peace and ceasefires accepted either way, a refusal overruled by its Great Wall or United Nations, a
     //  concession accepted.
     resolved(
@@ -668,28 +635,19 @@ export const resolvedRules = (
               ? askedFor(proposal)!
               : proposal;
 
+        meeting.treatyMade = true;
+
         if (proposal instanceof Gift) {
-          give(
-            dependencies,
-            proposal.gift() as Advance | Gold,
-            computer,
-            person
-          );
-          (outcomeOf(proposal).gives ?? []).forEach((gift) =>
-            give(dependencies, gift, computer, person)
-          );
           meeting.conceded = true;
         }
 
-        if (offer instanceof OfferCeasefire) {
-          signCeasefire(dependencies, computer, person);
-        } else {
-          signPeace(dependencies, computer, person);
-        }
-
-        meeting.treatyMade = true;
-
+        // Nobody agreed to this one, so no deal makes it.
         if (resolution instanceof Decline) {
+          (offer instanceof OfferCeasefire ? signCeasefire : signPeace)(
+            dependencies,
+            computer,
+            person
+          );
           engine.emit(
             'civ2-diplomacy:refusal-overruled',
             computer,
@@ -727,7 +685,6 @@ export const resolvedRules = (
 
         if (proposal instanceof JoinWar) {
           if (resolution instanceof Accept) {
-            declareWarFor(dependencies, person, proposal.against(), computer);
             setFlag(
               dependencies,
               computer,
@@ -742,9 +699,9 @@ export const resolvedRules = (
           ) {
             return;
           }
-        }
 
-        formAlliance(dependencies, computer, person);
+          formAlliance(dependencies, computer, person);
+        }
       }
     ),
     // Asks: the person pays a sweetener, a price, or a secret advance, or joins a war at the computer player's call.
@@ -758,20 +715,9 @@ export const resolvedRules = (
       async (resolution, proposal, meeting) => {
         const { computer, person } = meeting.sides;
 
-        if (proposal instanceof DemandTribute) {
-          give(dependencies, proposal.tribute(), person, computer);
-          (outcomeOf(proposal).alsoTakes ?? []).forEach((advance) =>
-            give(dependencies, advance, person, computer)
-          );
-
-          return;
-        }
-
         if (proposal instanceof JoinWar) {
           const against = proposal.against(),
             asked = askedFor(proposal)!;
-
-          declareWarFor(dependencies, person, against, computer);
 
           // A common enemy it named for the alliance: it goes to war with it too (`:1610-1614`).
           if (asked instanceof ProposeAlliance) {
@@ -789,13 +735,6 @@ export const resolvedRules = (
           }
 
           setFlag(dependencies, computer, against, AGGRESSOR | AGGRESSOR_LONG);
-
-          return;
-        }
-
-        if (proposal instanceof SellAdvance) {
-          give(dependencies, proposal.price(), person, computer);
-          give(dependencies, proposal.advance(), computer, person);
         }
       }
     ),
@@ -814,11 +753,8 @@ export const resolvedRules = (
           spend(meeting, outcome.patience);
         }
 
-        (outcome.gives ?? []).forEach((gift) =>
-          give(dependencies, gift, computer, person)
-        );
-
-        if (outcome.withdraws) {
+        // Refusing the rest, its units may leave all the same.
+        if (outcome.withdraws && resolution instanceof Decline) {
           engine.emit(
             'civ2-diplomacy:units-withdrawn',
             computer,
@@ -841,109 +777,23 @@ export const resolvedRules = (
           return;
         }
 
-        if (proposal instanceof ProposeAlliance) {
-          formAlliance(dependencies, computer, person);
-
-          return;
-        }
-
-        if (proposal instanceof OfferPeace) {
-          return;
-        }
-
-        if (proposal instanceof CancelAlliance) {
-          reputation(dependencies).adjust(person, 1, 'cancel-alliance');
-          endAlliance(dependencies, person, computer);
-          engine.emit('civ2-diplomacy:alliance-cancelled', person, computer);
-
-          return;
-        }
-
         if (proposal instanceof ExchangeKnowledge && outcome.takes) {
-          give(dependencies, outcome.takes, person, computer);
-          await personPicks(resolution, meeting);
           meeting.aggressive = false;
 
           return;
         }
 
-        // A war for hire (`diplo_favor_mercenary_war`, `:2302`): no declaration, so no reputation; one time in two the
-        //  target finds out.
-        if (proposal instanceof JoinWar && outcome.war) {
-          const target = proposal.against();
-
-          if (!atWar(dependencies, computer, target)) {
-            declareWarQuietly(dependencies, computer, target);
-          }
-
-          setFlag(dependencies, computer, target, AGGRESSOR | AGGRESSOR_LONG);
-          setFlag(dependencies, computer, person, MERCENARY);
-          setBoth(dependencies, computer, target, RECENT_CONTACT);
-
-          if (random() < 0.5) {
-            if (allied(dependencies, person, target)) {
-              attitude(dependencies).adjust(target, person, 25, 'mercenary');
-              endAlliance(dependencies, person, target);
-            } else if (atPeace(dependencies, person, target)) {
-              attitude(dependencies).adjust(target, person, 25, 'mercenary');
-              declareWarQuietly(dependencies, person, target);
-              registerVendetta(dependencies, target, person);
-            }
-          }
-
-          return;
-        }
-
         if (proposal instanceof ShareMaps) {
-          if (dependencies.playerWorldRegistry !== undefined) {
-            shareMaps(
-              { playerWorldRegistry: dependencies.playerWorldRegistry },
-              person,
-              computer
-            );
-          }
-
           engine.emit('civ2-diplomacy:maps-shared', person, computer);
 
           return;
         }
 
-        if (proposal instanceof Gift) {
-          const given = proposal.gift();
-
-          if (given instanceof Gold || given instanceof Advance) {
-            give(dependencies, given, person, computer);
-
-            // A gift of gold or an advance gives back the patience it cost and more, and counts (`:2547`, `:2580`);
-            //  a unit's doesn't (`:2600-2700`).
-            spend(meeting, -(meeting.gifts + 2));
-            meeting.gifts++;
-          } else {
-            const unit = given as unknown as Unit,
-              terms = unitTerms(dependencies, computer, unit),
-              [home] = dependencies.cityRegistry
-                .getByPlayer(computer)
-                .sort(
-                  (a, b) =>
-                    a.tile().distanceFrom(unit.tile()) -
-                    b.tile().distanceFrom(unit.tile())
-                );
-
-            unit.transfer(computer, null);
-
-            if (home !== undefined) {
-              unit.setTile(home.tile());
-              unit.setStatus(null);
-              unit.applyVisibility();
-            }
-
-            // A breakthrough: one time in two it learns an advance toward the unit (`str_breakthrough`).
-            if (terms.breakthrough !== null && random() < 0.5) {
-              playerResearchRegistry
-                .getByPlayer(computer)
-                .addAdvance(terms.breakthrough);
-            }
-          }
+        // A gift of gold or an advance gives back the patience it cost and more, and counts (`:2547`, `:2580`); a
+        //  unit's doesn't (`:2600-2700`).
+        if (proposal instanceof Gift && proposal.kind() !== 'unit') {
+          spend(meeting, -(meeting.gifts + 2));
+          meeting.gifts++;
         }
       }
     ),
@@ -964,25 +814,7 @@ export const resolvedRules = (
         switch (item(proposal)) {
           case AGENDA.callForHelp: {
             if (yes) {
-              declareWarFor(
-                dependencies,
-                person,
-                (proposal as JoinWar).against(),
-                computer
-              );
               answered(dependencies, computer, person);
-            }
-
-            return;
-          }
-
-          case AGENDA.violators: {
-            // The units it counted go to their own nearest cities (`diplo_review_violators`, `:6378-6390`).
-            if (yes) {
-              takeIntruders(dependencies, computer, person).forEach((unit) =>
-                sendHome(dependencies, unit)
-              );
-              clearFlag(dependencies, computer, person, WITHDRAWAL_DEMANDED);
             }
 
             return;
@@ -994,19 +826,12 @@ export const resolvedRules = (
             }
 
             if (proposal instanceof Gift) {
-              give(dependencies, proposal.gift() as Advance, computer, person);
               spend(meeting, 2);
 
               return;
             }
 
-            const takes = outcomeOf(proposal).takes;
-
-            if (takes) {
-              give(dependencies, takes, person, computer);
-              await personPicks(resolution, meeting);
-              meeting.aggressive = false;
-            }
+            meeting.aggressive = false;
 
             return;
           }
@@ -1022,12 +847,6 @@ export const resolvedRules = (
               return;
             }
 
-            declareWarFor(
-              dependencies,
-              person,
-              (proposal as JoinWar).against(),
-              computer
-            );
             meeting.declaredWar = true;
             meeting.aggressive = false;
             meeting.warTarget = null;
@@ -1047,12 +866,6 @@ export const resolvedRules = (
             meeting.tribute = 999;
 
             if (yes) {
-              give(
-                dependencies,
-                (proposal as DemandTribute).tribute(),
-                person,
-                computer
-              );
               paid(meeting);
 
               if (patience(dependencies, computer, person).spent() > 0) {
@@ -1069,13 +882,6 @@ export const resolvedRules = (
             meeting.tribute = 999;
 
             if (yes) {
-              give(
-                dependencies,
-                (proposal as DemandTribute).tribute(),
-                person,
-                computer
-              );
-
               // Over a barrel (`:3060-3080`): with its units near the person's cities and aggressive, it demands a
               //  second advance before it counts itself paid; with none left to demand, or this the second, it is.
               const demanded = proposal
@@ -1110,10 +916,6 @@ export const resolvedRules = (
 
             return;
           }
-
-          case AGENDA.ceasefire:
-          case AGENDA.peace:
-            return;
         }
       }
     ),
@@ -1126,12 +928,9 @@ export const resolvedRules = (
         item(proposal) === AGENDA.callForHelp &&
         resolution.by() === meeting.sides.person,
       (resolution, proposal, meeting) => {
-        const { computer, person } = meeting.sides,
-          call = askedFor(proposal) as JoinWar;
+        const { computer, person } = meeting.sides;
 
         if (resolution instanceof Accept) {
-          give(dependencies, proposal.gift() as Gold, computer, person);
-          declareWarFor(dependencies, person, call.against(), computer);
           answered(dependencies, computer, person);
 
           return;
@@ -1155,18 +954,6 @@ export const resolvedRules = (
       (resolution, proposal, meeting) => refuseHelp(meeting)
     ),
   ];
-};
-
-const registerVendetta = (
-  dependencies: Dependencies,
-  holder: Player,
-  against: Player
-): void => {
-  if (!hasVendetta(holder, against, dependencies.interactionRegistry)) {
-    dependencies.interactionRegistry.register(
-      new Vendetta(holder, against, new Never(), dependencies.ruleRegistry)
-    );
-  }
 };
 
 /**

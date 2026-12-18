@@ -1,5 +1,6 @@
 import {
   attitudeRules,
+  beforeCarriedOutRules,
   dialogueRules,
   interactionRules,
   proposalAvailableRules,
@@ -29,6 +30,7 @@ import readers from './lib/readers';
 import { senateGovernment } from './lib/senate';
 import { spacing } from './lib/numbers';
 import talks from './lib/talks';
+import termRules, { registerTerms } from './lib/rules/terms';
 import { turnStartRules } from './lib/rules/turnStart';
 import { launchRules } from './lib/rules/launch';
 import civsMeetRules from './lib/rules/civsMeet';
@@ -83,9 +85,11 @@ export const getRules = (
       'negotiation/interaction/register'
     ),
     ...interactionRules(PREFIX, dependencies, meeting),
-    ...stepRules(meeting),
+    ...stepRules(PREFIX, meeting),
     ...proposalAvailableRules(PREFIX, dependencies, republican),
     ...mayNegotiateRules(PREFIX, dependencies, read.isHuman, spacing),
+    ...termRules(PREFIX, dependencies, game.engine, random),
+    ...beforeCarriedOutRules(PREFIX, dependencies),
     ...resolvedRules(PREFIX, dependencies, game.engine, random),
     ...attitudeRules(PREFIX, dependencies),
     ...dialogueRules(PREFIX, dependencies, game.engine, random),
@@ -110,8 +114,10 @@ export const getRules = (
   ];
 };
 
-export const register = (game: Game): void =>
+export const register = (game: Game): void => {
+  registerTerms(game);
   game.rules.register(...getRules(dependenciesOf(game), game));
+};
 
 // The plugin loader imports each package for this side effect, as civ1-diplomacy's.
 register(defaultGame);

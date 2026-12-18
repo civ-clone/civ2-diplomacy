@@ -40,6 +40,7 @@ import callForHelp, { callAlly } from '../../lib/callForHelp';
 import { getRules } from '../../registerRules';
 import { noteIntruders } from '../../lib/border';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
+import termsIn from './termsIn';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
 
 // Talks held from their opening to their end, with everything they change: who has what, where the units are, every
@@ -158,6 +159,7 @@ const registerTheRules = ({
     emit: (...event: unknown[]) => emitted.push(event),
   } as any;
 
+  termsIn(dependencies);
   dependencies.ruleRegistry.register(
     ...getRules(dependencies, { engine, rng: random as any }),
     new BuildCost(

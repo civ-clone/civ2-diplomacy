@@ -1,3 +1,7 @@
+import Deal from '@civ-clone/core-deal/Deal';
+import Lapsed from '@civ-clone/core-diplomacy/Proposal/Lapsed';
+import WithdrawalTerm from '@civ-clone/base-deal-term-withdrawal/WithdrawalTerm';
+import { handedOver, proposals } from './proposals';
 import {
   AGGRESSOR,
   BROKEN,
@@ -429,8 +433,6 @@ export interface Outcome {
   war?: boolean;
   // The alliance it cancels.
   cancelsAlliance?: boolean;
-  // Extra advances the asked price takes (a rich mercenary's two).
-  alsoTakes?: Advance[];
 }
 
 const outcomes = new WeakMap<object, Outcome>();
@@ -526,6 +528,7 @@ const oneIn = (
 
 export const talks = ({ dependencies, random }: TalksRules) => {
   const { ruleRegistry } = dependencies,
+    put = proposals(ruleRegistry),
     feelings = attitudeOf(dependencies),
     last = (negotiation: Negotiation): IAction | null =>
       negotiation.lastInteraction(),
@@ -786,10 +789,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         const call = callForHelp(dependencies, computer, person);
 
         if (call !== null && alliance) {
-          return tag(
-            new JoinWar(call, computer, negotiation, ruleRegistry),
-            item
-          );
+          return tag(put.war(call, computer, negotiation), item);
         }
       }
 
@@ -799,10 +799,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           peace &&
           !alliance
         ) {
-          return tag(
-            new DemandWithdrawal(computer, negotiation, ruleRegistry),
-            item
-          );
+          return tag(put.withdrawal(computer, negotiation), item);
         }
       }
 
@@ -812,13 +809,14 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         if (offer.kind === 'offer') {
           return tag(
             withOutcome(
-              new ExchangeKnowledge(
+              put.exchange(
+                offer.takes,
+                computer,
+                person,
+                negotiation,
                 survey(dependencies, computer, person).wanted !== null
                   ? [survey(dependencies, computer, person).wanted!]
-                  : [],
-                computer,
-                negotiation,
-                ruleRegistry
+                  : []
               ),
               { takes: offer.takes, attitude: offer.value }
             ),
@@ -828,10 +826,9 @@ export const talks = ({ dependencies, random }: TalksRules) => {
 
         if (offer.kind === 'gift') {
           return tag(
-            withOutcome(
-              new Gift(offer.advance, computer, negotiation, ruleRegistry),
-              { patience: 2 }
-            ),
+            withOutcome(put.gift(offer.advance, computer, negotiation), {
+              patience: 2,
+            }),
             item
           );
         }
@@ -857,10 +854,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           (evaluation.requestMode !== 0 || alliance) &&
           dependencies.playerRegistry.entries().includes(target)
         ) {
-          return tag(
-            new JoinWar(target, computer, negotiation, ruleRegistry),
-            item
-          );
+          return tag(put.war(target, computer, negotiation), item);
         }
       }
 
@@ -902,12 +896,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           }
 
           return tag(
-            new DemandTribute(
-              new Gold(tribute),
-              computer,
-              negotiation,
-              ruleRegistry
-            ),
+            put.tribute(new Gold(tribute), computer, negotiation),
             item
           );
         }
@@ -947,10 +936,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           found.best !== null &&
           (meeting.tribute !== 999 || again)
         ) {
-          return tag(
-            new DemandTribute(found.best, computer, negotiation, ruleRegistry),
-            item
-          );
+          return tag(put.tribute(found.best, computer, negotiation), item);
         }
       }
 
@@ -1016,14 +1002,11 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       }
 
       if (item === AGENDA.ceasefire && war) {
-        return tag(
-          new OfferCeasefire(computer, negotiation, ruleRegistry),
-          item
-        );
+        return tag(put.ceasefire(computer, negotiation), item);
       }
 
       if (item === AGENDA.peace && offersPeace(meeting)) {
-        return tag(new OfferPeace(computer, negotiation, ruleRegistry), item);
+        return tag(put.peace(computer, negotiation), item);
       }
 
       // Its welcome (`diplo_meet_greet`, `:3668-3755`), or once a treaty was made, a betrayal held against the person
@@ -1234,8 +1217,8 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       (personRank < 6 || computerRank < 5)
     ) {
       return target !== null
-        ? new JoinWar(target, computer, negotiation, ruleRegistry)
-        : new ProposeAlliance(computer, negotiation, ruleRegistry);
+        ? put.war(target, computer, negotiation)
+        : put.alliance(computer, negotiation);
     }
 
     return null;
@@ -1325,7 +1308,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         return offer instanceof OfferCeasefire &&
           meeting.fear > 3 &&
           wanted !== null
-          ? new Gift(wanted, computer, negotiation, ruleRegistry)
+          ? put.gift(wanted, computer, negotiation, offer)
           : null;
       },
       () => {
@@ -1340,7 +1323,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         }
 
         return amount > 0
-          ? new Gift(new Gold(amount), computer, negotiation, ruleRegistry)
+          ? put.gift(new Gold(amount), computer, negotiation, offer)
           : null;
       },
       () => {
@@ -1354,8 +1337,9 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         }
 
         const everything = [
-          ...(gold(dependencies, computer) > 0
-            ? [new Gold(gold(dependencies, computer))]
+          // Whole gold, as a deal takes no part of one.
+          ...(gold(dependencies, computer) >= 1
+            ? [new Gold(Math.floor(gold(dependencies, computer)))]
             : []),
           ...(survey(dependencies, computer, person).wanted !== null
             ? allAdvancesLacked(computer, person)
@@ -1363,9 +1347,12 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         ];
 
         return everything.length > 0
-          ? withOutcome(
-              new Gift(everything[0], computer, negotiation, ruleRegistry),
-              { gives: everything.slice(1) }
+          ? put.gift(
+              everything[0],
+              computer,
+              negotiation,
+              offer,
+              everything.slice(1)
             )
           : null;
       },
@@ -1417,10 +1404,10 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         (a: Unit, b: Unit) => b.attack().value() - a.attack().value()
       )[0],
       proposals: (IProposal | null)[] = [
-        new ProposeAlliance(person, negotiation, ruleRegistry),
-        new OfferPeace(person, negotiation, ruleRegistry),
-        new AskAlly(person, negotiation, ruleRegistry),
-        new DemandTribute(
+        put.alliance(person, negotiation),
+        put.peace(person, negotiation),
+        put.askAlly(person, negotiation),
+        put.tribute(
           new Gold(
             demandedTribute({
               proposal: 4,
@@ -1434,49 +1421,39 @@ export const talks = ({ dependencies, random }: TalksRules) => {
             })
           ),
           person,
-          negotiation,
-          ruleRegistry
+          negotiation
         ),
-        new DemandWithdrawal(person, negotiation, ruleRegistry),
-        new CancelAlliance(person, negotiation, ruleRegistry),
+        put.withdrawal(person, negotiation),
+        put.cancelAlliance(person, negotiation),
         // The favours: an exchange, offering its best advance or its second; war on any other player; maps.
         ...[found.best, found.second]
           .filter((advance): advance is Advance => advance !== null)
           .map((advance, index) =>
-            withOutcome(
-              new ExchangeKnowledge(
-                [advance],
-                person,
-                negotiation,
-                ruleRegistry
-              ),
-              { takes: advance, attitude: index }
-            )
+            withOutcome(put.exchange(advance, person, person, negotiation), {
+              takes: advance,
+              attitude: index,
+            })
           ),
         ...dependencies.playerRegistry
           .entries()
           .filter((other: Player) => other !== computer && other !== person)
-          .map(
-            (other: Player) =>
-              new JoinWar(other, person, negotiation, ruleRegistry)
-          ),
-        new ShareMaps(person, negotiation, ruleRegistry),
+          .map((other: Player) => put.war(other, person, negotiation)),
+        put.shareMaps(person, negotiation),
         // The gifts: its best advance and the next, gold, a unit.
         ...[found.best, found.second]
           .filter((advance): advance is Advance => advance !== null)
           .map((advance, index) =>
-            withOutcome(new Gift(advance, person, negotiation, ruleRegistry), {
+            withOutcome(put.gift(advance, person, negotiation), {
               attitude:
                 (index === 0 ? 4 : 2) *
                 advanceValue(dependencies, computer, found.best!),
             })
           ),
-        ...giftGold(treasury).map(
-          (amount) =>
-            new Gift(new Gold(amount), person, negotiation, ruleRegistry)
+        ...giftGold(treasury).map((amount) =>
+          put.gift(new Gold(amount), person, negotiation)
         ),
         strongest !== undefined
-          ? new Gift(strongest, person, negotiation, ruleRegistry)
+          ? put.gift(strongest, person, negotiation)
           : null,
       ];
 
@@ -1549,12 +1526,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         found.best === null
           ? null
           : withOutcome(
-              new DemandTribute(
-                found.best,
-                computer,
-                negotiation,
-                ruleRegistry
-              ),
+              put.tribute(found.best, computer, negotiation, proposal),
               { attitude: 2 * advanceValue(dependencies, computer, found.best) }
             ),
       // Whether an earlier ask for this proposal was accepted (`paid`).
@@ -1574,17 +1546,12 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       // Gold, unless a secret advance was given already (`!paid`, `:1563`, `:1773`).
       cash = (amount: number) => (): IProposal | null =>
         amount > 0 && !paidSoFar()
-          ? new DemandTribute(
-              new Gold(amount),
-              computer,
-              negotiation,
-              ruleRegistry
-            )
+          ? put.tribute(new Gold(amount), computer, negotiation, proposal)
           : null,
       // The call to fight its target, made even when the person is at war with it already (`:1595`, `:1795`).
       solidarity = (against: Player | null) => (): IProposal | null =>
         against !== null
-          ? new JoinWar(against, computer, negotiation, ruleRegistry)
+          ? put.war(against, computer, negotiation, proposal)
           : null;
 
     if (proposal instanceof ProposeAlliance) {
@@ -1836,12 +1803,12 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         return {
           asks: [
             () =>
-              new SellAdvance(
+              put.sale(
                 offer.advance,
                 new Gold(offer.price),
                 computer,
                 negotiation,
-                ruleRegistry
+                proposal
               ),
           ],
           off: () => ({}),
@@ -1899,15 +1866,9 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         return {
           asks: [
             () =>
-              withOutcome(
-                new DemandTribute(
-                  found.best!,
-                  computer,
-                  negotiation,
-                  ruleRegistry
-                ),
-                { alsoTakes: [found.second!] }
-              ),
+              put.tribute(found.best!, computer, negotiation, proposal, [
+                found.second!,
+              ]),
           ],
           off: () => ({}),
           accept: true,
@@ -2133,12 +2094,12 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         return {
           asks: [
             () =>
-              new SellAdvance(
+              put.sale(
                 help.advance,
                 new Gold(help.price),
                 computer,
                 negotiation,
-                ruleRegistry
+                proposal
               ),
           ],
           off: () => base,
@@ -2220,6 +2181,21 @@ export const talks = ({ dependencies, random }: TalksRules) => {
     return null;
   };
 
+  // The deal the computer player agrees to, where it isn't the one put: what it gives is its own choice, when asked for
+  //  tribute or help, or when it gives an advance rather than exchanging one.
+  const settledOn = (
+    { computer, person }: Sides,
+    { gives = [], withdraws = false }: Outcome
+  ): Deal | null =>
+    gives.length === 0
+      ? null
+      : new Deal(
+          person,
+          computer,
+          ...gives.map((gift) => handedOver(gift, computer, person)),
+          ...(withdraws ? [new WithdrawalTerm(computer, person)] : [])
+        );
+
   // The computer player's next step in answering `proposal`.
   const respond = (
     negotiation: Negotiation,
@@ -2247,7 +2223,8 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           new Accept(
             meeting.sides.computer,
             proposal as unknown as Proposal,
-            ruleRegistry
+            ruleRegistry,
+            settledOn(meeting.sides, outcome)
           ),
           outcome
         );
@@ -2406,6 +2383,11 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         : null;
     }
 
+    // What was agreed couldn't be carried out: the talks end, as putting it again would come to the same.
+    if (action instanceof Lapsed) {
+      return end();
+    }
+
     // Its own audience, with nothing to say: it ends the talks before the person sees its emissary (#1940).
     if (
       computerLed &&
@@ -2551,12 +2533,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         const bonus = helpBonus(dependencies, computer, call.against());
 
         if (bonus > 0) {
-          const gift = new Gift(
-            new Gold(bonus),
-            computer,
-            negotiation,
-            ruleRegistry
-          );
+          const gift = put.gift(new Gold(bonus), computer, negotiation, call);
 
           asks.set(gift, { proposal: call, index: 0 });
 
