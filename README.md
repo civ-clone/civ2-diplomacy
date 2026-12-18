@@ -42,6 +42,9 @@ sale is what each side hands over, an exchange leaves the person to pick, and a 
 war it comes with. An ask says which proposal it is `about`. A computer player that gives what it chooses to (tribute,
 an ally's help) accepts with that deal in place of the one put.
 
+The steps have ids, so an add-on can replace them: `civ2-diplomacy:negotiation/step/computer`, and one for each of the
+person's choices, `civ2-diplomacy:negotiation/step/person/<n>`.
+
 `termRules` are this game's rules for the terms (`civ2-diplomacy:deal/…`): which may be put in its talks, the order
 things are handed over in, and what else comes of each, such as the reputation an alliance cancelled costs or a war for
 hire being found out. The terms' own effects are the `base-deal-term-*` packages', which `registerTerms(game)` adds for

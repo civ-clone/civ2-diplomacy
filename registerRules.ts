@@ -85,7 +85,7 @@ export const getRules = (
       'negotiation/interaction/register'
     ),
     ...interactionRules(PREFIX, dependencies, meeting),
-    ...stepRules(meeting),
+    ...stepRules(PREFIX, meeting),
     ...proposalAvailableRules(PREFIX, dependencies, republican),
     ...mayNegotiateRules(PREFIX, dependencies, read.isHuman, spacing),
     ...termRules(PREFIX, dependencies, game.engine, random),

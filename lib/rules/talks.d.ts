@@ -31,8 +31,11 @@ export declare const computerStepDescription: Description;
  *  owner of Marco Polo's asks a quarter more tribute.
  */
 export declare const beginDescription: Description;
-/** The talks' `Step` rules: the computer player's step, then each of the person's choices. */
-export declare const stepRules: (talks: Talks) => Step[];
+/**
+ * The talks' `Step` rules: the computer player's step (`<prefix>:negotiation/step/computer`), then each of the person's
+ *  choices (`<prefix>:negotiation/step/person/<n>`, from 0).
+ */
+export declare const stepRules: (prefix: string, talks: Talks) => Step[];
 /**
  * Which of the person's proposals the menu offers (`diplo_proposal_menu`, `diplomacy.cpp:2732`): an alliance at peace;
  *  peace when not at peace; asking an ally for help and cancelling an alliance when allied; tribute when not allied and

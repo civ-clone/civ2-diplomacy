@@ -182,8 +182,11 @@ export const beginDescription = new Description(
   { type: 'tribute_demand', subject: MarcoPolosEmbassy, step: 'more' }
 );
 
-/** The talks' `Step` rules: the computer player's step, then each of the person's choices. */
-export const stepRules = (talks: Talks): Step[] => {
+/**
+ * The talks' `Step` rules: the computer player's step (`<prefix>:negotiation/step/computer`), then each of the person's
+ *  choices (`<prefix>:negotiation/step/person/<n>`, from 0).
+ */
+export const stepRules = (prefix: string, talks: Talks): Step[] => {
   const computerSteps = new WeakMap<
       Negotiation,
       { key: string; value: IAction | null }
@@ -198,6 +201,7 @@ export const stepRules = (talks: Talks): Step[] => {
 
   return [
     new Step(
+      `${prefix}:negotiation/step/computer`,
       new Criterion(
         (negotiation: Negotiation): boolean =>
           computerStep(negotiation) !== null
@@ -211,6 +215,7 @@ export const stepRules = (talks: Talks): Step[] => {
       { length: PERSON_STEPS },
       (_, index) =>
         new Step(
+          `${prefix}:negotiation/step/person/${index}`,
           new Criterion(
             (negotiation: Negotiation): boolean =>
               personStep(negotiation, index) !== null

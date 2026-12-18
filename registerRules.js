@@ -48,7 +48,7 @@ const getRules = (dependencies, game) => {
         ...(0, relations_1.expiredRules)(exports.PREFIX, game.engine),
         ...kept((0, interaction_1.default)(exports.PREFIX, dependencies), 'negotiation/interaction/register'),
         ...(0, talks_1.interactionRules)(exports.PREFIX, dependencies, meeting),
-        ...(0, talks_1.stepRules)(meeting),
+        ...(0, talks_1.stepRules)(exports.PREFIX, meeting),
         ...(0, talks_1.proposalAvailableRules)(exports.PREFIX, dependencies, republican),
         ...(0, mayNegotiate_1.default)(exports.PREFIX, dependencies, read.isHuman, numbers_1.spacing),
         ...(0, terms_1.default)(exports.PREFIX, dependencies, game.engine, random),
