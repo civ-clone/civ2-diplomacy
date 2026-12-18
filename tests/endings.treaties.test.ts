@@ -1,4 +1,5 @@
 import { hold, meet } from './lib/talksEndings';
+import { BROKEN, FIGHTING } from '../lib/flags';
 import GreatWall from '@civ-clone/base-wonder-great-wall/GreatWall';
 import UnitedNations from '@civ-clone/base-wonder-unitednations/UnitedNations';
 import { expect } from 'chai';
@@ -51,6 +52,8 @@ describe('treaties nobody accepted', (): void => {
           'player:declaration-expired computer War computer',
           'player:declaration-expired person War computer',
         ],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -83,13 +86,15 @@ describe('treaties nobody accepted', (): void => {
           ],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
 
     it('peace can be refused one time in two once a ceasefire was forced', async (): Promise<void> => {
       const warm = (chance: number) =>
-        hold(senate({ chance, feeling: 0 }), 'computer', [
+        hold(senate({ chance: [0, chance], feeling: 0 }), 'computer', [
           'Accept',
           chance < 0.5 ? 'Decline' : 'Accept',
           'Terminate',
@@ -99,7 +104,7 @@ describe('treaties nobody accepted', (): void => {
         steps: [
           'computer: Initiate',
           'person: Accept (of Accept, Decline)',
-          'computer: says civ2.greeting.1',
+          'computer: says civ2.greeting.0',
           'computer: OfferCeasefire',
           'person: Accept (of Accept)',
           'computer: OfferPeace',
@@ -123,13 +128,15 @@ describe('treaties nobody accepted', (): void => {
           'player:declaration-expired computer War computer',
           'player:declaration-expired person War computer',
         ],
+        feelings: [],
+        draws: 2,
         offered: [],
       });
       expect(await warm(0.5)).eql({
         steps: [
           'computer: Initiate',
           'person: Accept (of Accept, Decline)',
-          'computer: says civ2.greeting.2',
+          'computer: says civ2.greeting.0',
           'computer: OfferCeasefire',
           'person: Accept (of Accept)',
           'computer: OfferPeace',
@@ -156,6 +163,8 @@ describe('treaties nobody accepted', (): void => {
           'player:declaration-expired computer Ceasefire computer',
           'player:declaration-expired person Ceasefire computer',
         ],
+        feelings: [],
+        draws: 2,
         offered: [],
       });
     });
@@ -187,10 +196,16 @@ describe('treaties nobody accepted', (): void => {
   });
 
   describe('by turning its emissary away', (): void => {
-    const turnedAway = { received: false };
+    const turnedAway = { received: false },
+      fought = {
+        'computer person': FIGHTING | BROKEN,
+        'person computer': FIGHTING | BROKEN,
+      };
 
-    it("a ceasefire, by the person's Senate, at war", async (): Promise<void> => {
-      expect(await hold(senate(), 'computer', [], turnedAway)).eql({
+    it("a ceasefire, by the person's Senate, at war: the fighting and broken treaties are forgotten", async (): Promise<void> => {
+      expect(
+        await hold(senate({ flags: fought }), 'computer', [], turnedAway)
+      ).eql({
         steps: [
           'computer: Initiate',
           'person: Decline (of Accept, Decline)',
@@ -200,9 +215,15 @@ describe('treaties nobody accepted', (): void => {
         changes: {
           'person and computer: declarations': ['War by computer', 'Ceasefire'],
           'person and computer: last contact': [80, 100],
-          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+          'person to computer: flags': [
+            'BROKEN, FIGHTING, EVER_MET',
+            'MET_THIS_TURN, EVER_MET',
+          ],
           'computer to person: patience spent': [0, 1],
-          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+          'computer to person: flags': [
+            'BROKEN, FIGHTING, EVER_MET',
+            'MET_THIS_TURN, EVER_MET',
+          ],
         },
         events: [
           'diplomacy:declaration-expired War computer',
@@ -210,15 +231,18 @@ describe('treaties nobody accepted', (): void => {
           'player:declaration-expired person War computer',
           'civ2-diplomacy:senate-forced-treaty person computer ceasefire',
         ],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
 
-    it("peace, by the person's Senate, with one that is afraid", async (): Promise<void> => {
+    it("peace, by the person's Senate, with one that is afraid: the fighting and broken treaties are forgotten", async (): Promise<void> => {
       expect(
         await hold(
           meet({
             ...afraid,
+            flags: fought,
             person: {
               government: 'democracy',
               senate: [99, false],
@@ -240,9 +264,15 @@ describe('treaties nobody accepted', (): void => {
         changes: {
           'person and computer: declarations': ['War by computer', 'Peace'],
           'person and computer: last contact': [80, 116],
-          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+          'person to computer: flags': [
+            'BROKEN, FIGHTING, EVER_MET',
+            'MET_THIS_TURN, EVER_MET',
+          ],
           'computer to person: patience spent': [0, 1],
-          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+          'computer to person: flags': [
+            'BROKEN, FIGHTING, EVER_MET',
+            'MET_THIS_TURN, EVER_MET',
+          ],
         },
         events: [
           'diplomacy:declaration-expired War computer',
@@ -250,6 +280,8 @@ describe('treaties nobody accepted', (): void => {
           'player:declaration-expired person War computer',
           'civ2-diplomacy:senate-forced-treaty person computer peace',
         ],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -282,6 +314,8 @@ describe('treaties nobody accepted', (): void => {
           'player:declaration-expired person War computer',
           'civ2-diplomacy:senate-forced-treaty person computer ceasefire',
         ],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -302,6 +336,8 @@ describe('treaties nobody accepted', (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -331,6 +367,8 @@ describe('treaties nobody accepted', (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -362,6 +400,8 @@ describe('treaties nobody accepted', (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -402,6 +442,8 @@ describe('treaties nobody accepted', (): void => {
           'player:declaration-expired person War computer',
           'civ2-diplomacy:refusal-overruled computer person OfferCeasefire',
         ],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -435,6 +477,8 @@ describe('treaties nobody accepted', (): void => {
           ],
         },
         events: ['civ2-diplomacy:refusal-overruled computer person OfferPeace'],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });

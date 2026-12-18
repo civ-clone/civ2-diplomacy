@@ -36,6 +36,8 @@ describe('the end of the talks', (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -70,6 +72,8 @@ describe('the end of the talks', (): void => {
           ],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -84,6 +88,8 @@ describe('the end of the talks', (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -113,6 +119,8 @@ describe('the end of the talks', (): void => {
           ],
         },
         events: [],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -132,6 +140,8 @@ describe('the end of the talks', (): void => {
         steps: ['person: Initiate', 'computer: Decline', 'computer: Terminate'],
         changes: {},
         events: [],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -144,6 +154,8 @@ describe('the end of the talks', (): void => {
         steps: ['person: Initiate', 'computer: Decline', 'computer: Terminate'],
         changes: {},
         events: [],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
       expect((await spent({})).steps).eql([
@@ -175,6 +187,8 @@ describe('the end of the talks', (): void => {
         'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
       },
       events: [],
+      feelings: [],
+      draws: 1,
       offered: [],
     });
     expect(
@@ -198,6 +212,8 @@ describe('the end of the talks', (): void => {
         'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
       },
       events: [],
+      feelings: [],
+      draws: 1,
       offered: [],
     });
   });
@@ -263,6 +279,8 @@ describe('the end of the talks', (): void => {
           'player:declaration-expired person Ceasefire computer',
           'civ2-diplomacy:ceasefire-expired computer person',
         ],
+        feelings: [],
+        draws: 0,
         offered: [],
       });
     });
@@ -308,7 +326,9 @@ describe('the end of the talks', (): void => {
             'CHANGED_THIS_TURN, MET_THIS_TURN, EVER_MET',
           ],
         },
-        events: [],
+        events: ['gold:received person 300'],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -345,6 +365,8 @@ describe('the end of the talks', (): void => {
           ],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -373,6 +395,8 @@ describe('the end of the talks', (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -400,6 +424,8 @@ describe('the end of the talks', (): void => {
           ],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -428,11 +454,14 @@ describe('the end of the talks', (): void => {
           ],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('one that means war answers a demand with it', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it('one that means war answers a demand with it, as it is today', async (): Promise<void> => {
       expect(await hold(meet(means), 'person', ['DemandTribute'])).eql({
         steps: [
           'person: Initiate',
@@ -462,6 +491,11 @@ describe('the end of the talks', (): void => {
           ],
         },
         events: [],
+        feelings: [
+          'computer to person: 40 to 50, for tribute-demand',
+          'computer to person: 50 to 75, for war',
+        ],
+        draws: 1,
         offered: [],
       });
     });
@@ -506,6 +540,11 @@ describe('the end of the talks', (): void => {
           'player:declaration-expired computer Peace computer',
           'player:declaration-expired person Peace computer',
         ],
+        feelings: [
+          'computer to person: 40 to 42, for withdrawal',
+          'computer to person: 42 to 75, for war',
+        ],
+        draws: 1,
         offered: [],
       });
     });
@@ -538,6 +577,8 @@ describe('the end of the talks', (): void => {
           ],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -562,6 +603,8 @@ describe('the end of the talks', (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -622,6 +665,8 @@ describe('the end of the talks', (): void => {
         'player:declaration-expired computer War computer',
         'player:declaration-expired person War computer',
       ],
+      feelings: [],
+      draws: 1,
       offered: [],
     });
   });

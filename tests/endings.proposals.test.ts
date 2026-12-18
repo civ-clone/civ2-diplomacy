@@ -6,7 +6,7 @@ import {
   MapMaking,
   Writing,
 } from '@civ-clone/civ2-science/Advances';
-import { HOSTILE_INTENT } from '../lib/flags';
+import { BROKEN, FIGHTING, HOSTILE_INTENT, SNEAK_ATTACK } from '../lib/flags';
 import { hold, meet } from './lib/talksEndings';
 import GreatWall from '@civ-clone/base-wonder-great-wall/GreatWall';
 import MarcoPolosEmbassy from '@civ-clone/base-wonder-marcopolosembassy/MarcoPolosEmbassy';
@@ -24,7 +24,8 @@ describe("the person's proposals", (): void => {
       units: [{ name: 'legion', at: 2, attack: 4, defence: 2 }],
     };
 
-    it('in contact with no treaty: peace, tribute, the favours and the gifts', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it('in contact with no treaty: peace, tribute, the favours and the gifts, as it is today', async (): Promise<void> => {
       expect(
         (
           await hold(
@@ -51,7 +52,8 @@ describe("the person's proposals", (): void => {
       ]);
     });
 
-    it('at peace: an alliance, tribute and a withdrawal', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it('at peace: an alliance, tribute and a withdrawal, as it is today', async (): Promise<void> => {
       expect(
         (await hold(meet({ person: { gold: 60 }, treaty: 'peace' }), 'person'))
           .offered
@@ -74,7 +76,8 @@ describe("the person's proposals", (): void => {
       ]);
     });
 
-    it('under a ceasefire: peace', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it('under a ceasefire: peace, as it is today', async (): Promise<void> => {
       expect((await hold(meet({ treaty: 'ceasefire' }), 'person')).offered).eql(
         ['OfferPeace', 'DemandTribute 0 gold', 'ShareMaps', 'Terminate']
       );
@@ -104,6 +107,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: ['Accept', 'Decline'],
       });
     });
@@ -135,6 +140,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: ['computer to person: 40 to 15, for alliance'],
+        draws: 1,
         offered: [],
       });
     });
@@ -161,6 +168,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -188,6 +197,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -221,6 +232,8 @@ describe("the person's proposals", (): void => {
           ],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -258,6 +271,49 @@ describe("the person's proposals", (): void => {
           'player:declaration-expired computer Ceasefire computer',
           'player:declaration-expired person Ceasefire computer',
         ],
+        feelings: [],
+        draws: 1,
+        offered: [],
+      });
+    });
+
+    it('agreed: fighting and broken treaties are forgotten, both ways', async (): Promise<void> => {
+      expect(
+        await hold(
+          meet({
+            flags: {
+              'computer person': FIGHTING | BROKEN,
+              'person computer': FIGHTING | BROKEN,
+            },
+          }),
+          'person',
+          ['OfferPeace', 'Terminate']
+        )
+      ).eql({
+        steps: [
+          'person: Initiate',
+          'computer: Accept',
+          'computer: says civ2.greeting.0',
+          'computer: says civ2.howdy',
+          'person: OfferPeace',
+          'computer: Accept',
+          'person: Terminate',
+        ],
+        changes: {
+          'person and computer: declarations': ['none', 'Peace'],
+          'person and computer: last contact': [80, 100],
+          'person to computer: flags': [
+            'BROKEN, FIGHTING, EVER_MET',
+            'CHANGED_THIS_TURN, MET_THIS_TURN, EVER_MET',
+          ],
+          'computer to person: flags': [
+            'BROKEN, FIGHTING, EVER_MET',
+            'CHANGED_THIS_TURN, MET_THIS_TURN, EVER_MET',
+          ],
+        },
+        events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -293,6 +349,8 @@ describe("the person's proposals", (): void => {
           ],
         },
         events: [],
+        feelings: ['computer to person: 60 to 50, for peace'],
+        draws: 1,
         offered: [],
       });
     });
@@ -316,6 +374,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -352,6 +412,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -389,7 +451,9 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 8],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['gold:received person 100'],
+        feelings: ['computer to person: 40 to 45, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -423,7 +487,9 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 8],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['advance:learned person Wheel'],
+        feelings: ['computer to person: 40 to 45, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -467,7 +533,9 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 8],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['advance:learned person MapMaking'],
+        feelings: ['computer to person: 40 to 50, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -480,7 +548,8 @@ describe("the person's proposals", (): void => {
         treaty: 'alliance',
       });
 
-    it('an advance offered for sale instead, and bought: the request is still refused', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (7).
+    it('an advance offered for sale instead, and bought: the request is still refused, as it is today', async (): Promise<void> => {
       expect(await hold(seller(1000), 'person', ['AskAlly', 'Accept'])).eql({
         steps: [
           'person: Initiate',
@@ -503,7 +572,9 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 8],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['gold:received computer 100', 'advance:learned person Wheel'],
+        feelings: ['computer to person: 40 to 50, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -529,6 +600,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: ['computer to person: 40 to 50, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -552,6 +625,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: ['computer to person: 40 to 50, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -577,6 +652,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: ['computer to person: 40 to 50, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -613,6 +690,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: ['computer to person: 40 to 50, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -652,7 +731,9 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 8],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['advance:learned person Writing'],
+        feelings: ['computer to person: 40 to 50, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -704,6 +785,8 @@ describe("the person's proposals", (): void => {
           'unit:looks legion 1',
           'civ2-diplomacy:alliance-cancelled computer person',
         ],
+        feelings: ['computer to person: 70 to 80, for ask-ally'],
+        draws: 1,
         offered: [],
       });
     });
@@ -754,6 +837,11 @@ describe("the person's proposals", (): void => {
           'player:declaration-expired computer Alliance computer',
           'player:declaration-expired person Alliance computer',
         ],
+        feelings: [
+          'computer to person: 40 to 50, for ask-ally',
+          'computer to person: 50 to 75, for war',
+        ],
+        draws: 1,
         offered: [],
       });
     });
@@ -776,7 +864,8 @@ describe("the person's proposals", (): void => {
         },
       });
 
-    it('paid in gold at peace', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (8). It says 0 units left.
+    it('paid in gold at peace, as it is today', async (): Promise<void> => {
       expect(
         await hold(afraid({ treaty: 'peace' }), 'person', ['DemandTribute'])
       ).eql({
@@ -798,7 +887,12 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 5],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: ['civ2-diplomacy:units-withdrawn computer person 0'],
+        events: [
+          'gold:received person 400',
+          'civ2-diplomacy:units-withdrawn computer person 0',
+        ],
+        feelings: ['computer to person: 40 to 50, for tribute-demand'],
+        draws: 1,
         offered: [],
       });
     });
@@ -836,7 +930,9 @@ describe("the person's proposals", (): void => {
             'TRIBUTE, MET_THIS_TURN, EVER_MET',
           ],
         },
-        events: [],
+        events: ['gold:received person 200'],
+        feelings: ['computer to person: 40 to 50, for tribute-demand'],
+        draws: 1,
         offered: [],
       });
     });
@@ -871,12 +967,15 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 4],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['gold:received person 200'],
+        feelings: ['computer to person: 40 to 50, for tribute-demand'],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('paid with an advance when the computer player knows more', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (8). It says 0 units left.
+    it('paid with an advance when the computer player knows more, as it is today', async (): Promise<void> => {
       expect(
         await hold(
           afraid({ computer: { advances: [Wheel] }, treaty: 'peace' }),
@@ -901,12 +1000,81 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 5],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: ['civ2-diplomacy:units-withdrawn computer person 0'],
+        events: [
+          'advance:learned person Wheel',
+          'civ2-diplomacy:units-withdrawn computer person 0',
+        ],
+        feelings: ['computer to person: 40 to 50, for tribute-demand'],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('refused, however afraid, by the owner of the Great Wall', async (): Promise<void> => {
+    it('paid in gold at peace: halved under 16 turns after they last met, and refused under 8', async (): Promise<void> => {
+      const paid = async (turns: number): Promise<string | number> =>
+        (
+          await hold(afraid({ met: 100 - turns, treaty: 'peace' }), 'person', [
+            'DemandTribute',
+          ])
+        ).changes['person: gold']?.[1] ?? 'nothing';
+
+      expect(await paid(16)).eql(400);
+      expect(await paid(15)).eql(200);
+      expect(await paid(8)).eql(200);
+      expect(await paid(7)).eql('nothing');
+    });
+
+    it('paid in gold by one at war of late: the ceasefire forgets the fighting and the treaties the person broke', async (): Promise<void> => {
+      expect(
+        await hold(
+          afraid({
+            flags: {
+              'computer person': FIGHTING,
+              'person computer': FIGHTING | BROKEN,
+            },
+          }),
+          'person',
+          ['Decline', 'Decline', 'DemandTribute']
+        )
+      ).eql({
+        steps: [
+          'person: Initiate',
+          'computer: Accept',
+          'computer: says civ2.greeting.0',
+          'computer: OfferPeace',
+          'person: Decline (of Accept, Decline)',
+          'computer: Gift 400 gold',
+          'person: Decline (of Accept, Decline)',
+          'computer: says civ2.howdy',
+          'person: DemandTribute 200 gold',
+          'computer: Accept',
+          'computer: says civ2.patience',
+          'computer: Terminate',
+        ],
+        changes: {
+          'person: gold': [0, 200],
+          'computer: gold': [400, 200],
+          'person and computer: declarations': ['none', 'Ceasefire'],
+          'person to computer: flags': [
+            'BROKEN, FIGHTING, EVER_MET',
+            'TRIBUTE, MET_THIS_TURN, EVER_MET',
+          ],
+          'computer to person: attitude': [40, 50],
+          'computer to person: patience spent': [0, 4],
+          'computer to person: flags': [
+            'FIGHTING, EVER_MET',
+            'TRIBUTE, MET_THIS_TURN, EVER_MET',
+          ],
+        },
+        events: ['gold:received person 200'],
+        feelings: ['computer to person: 40 to 50, for tribute-demand'],
+        draws: 1,
+        offered: [],
+      });
+    });
+
+    // civ-clone/web-renderer#2206 (8) and (10).
+    it('refused, however afraid, by the owner of the Great Wall, as it is today', async (): Promise<void> => {
       expect(
         await hold(
           afraid({ computer: { wonders: [GreatWall] }, treaty: 'peace' }),
@@ -931,11 +1099,14 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: ['civ2-diplomacy:units-withdrawn computer person 0'],
+        feelings: ['computer to person: 40 to 50, for tribute-demand'],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('refused by one with nothing to fear: 10 colder', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it('refused by one with nothing to fear: 10 colder, as it is today', async (): Promise<void> => {
       expect(
         await hold(meet({ computer: { gold: 400 } }), 'person', [
           'DemandTribute',
@@ -958,11 +1129,14 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: ['computer to person: 40 to 50, for tribute-demand'],
+        draws: 1,
         offered: [],
       });
     });
 
-    it("refused at peace: its units leave the person's land all the same", async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it("refused at peace: its units leave the person's land all the same, as it is today", async (): Promise<void> => {
       expect(
         await hold(
           meet({
@@ -998,11 +1172,14 @@ describe("the person's proposals", (): void => {
           'unit:looks horsemen 21',
           'civ2-diplomacy:units-withdrawn computer person 1',
         ],
+        feelings: ['computer to person: 40 to 50, for tribute-demand'],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('refused by one that is cold and fears nothing: it declares war', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it('refused by one that is cold and fears nothing: it declares war, as it is today', async (): Promise<void> => {
       expect(
         await hold(meet({ feeling: 70 }), 'person', ['DemandTribute'])
       ).eql({
@@ -1031,22 +1208,26 @@ describe("the person's proposals", (): void => {
           ],
         },
         events: [],
+        feelings: ['computer to person: 70 to 80, for tribute-demand'],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('refused by one that is cold, afraid and penniless: war one time in three', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it('refused by one that is cold, afraid and penniless: war one time in three, as it is today', async (): Promise<void> => {
       const penniless = (chance: number) =>
-        hold(afraid({ chance, computer: { gold: 0 }, feeling: 70 }), 'person', [
-          'Decline',
-          'DemandTribute',
-        ]);
+        hold(
+          afraid({ chance: [0, chance], computer: { gold: 0 }, feeling: 70 }),
+          'person',
+          ['Decline', 'DemandTribute']
+        );
 
       expect(await penniless(0.3)).eql({
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.1',
+          'computer: says civ2.greeting.0',
           'computer: OfferPeace',
           'person: Decline (of Accept, Decline)',
           'computer: says civ2.howdy',
@@ -1070,13 +1251,15 @@ describe("the person's proposals", (): void => {
           ],
         },
         events: [],
+        feelings: ['computer to person: 70 to 80, for tribute-demand'],
+        draws: 2,
         offered: [],
       });
       expect(await penniless(0.4)).eql({
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.1',
+          'computer: says civ2.greeting.0',
           'computer: OfferPeace',
           'person: Decline (of Accept, Decline)',
           'computer: says civ2.howdy',
@@ -1092,6 +1275,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: ['computer to person: 70 to 80, for tribute-demand'],
+        draws: 2,
         offered: [],
       });
     });
@@ -1141,6 +1326,8 @@ describe("the person's proposals", (): void => {
           'unit:looks horsemen 21',
           'civ2-diplomacy:units-withdrawn computer person 1',
         ],
+        feelings: ['computer to person: 40 to 42, for withdrawal'],
+        draws: 1,
         offered: [],
       });
     });
@@ -1176,6 +1363,8 @@ describe("the person's proposals", (): void => {
           'player:declaration-expired computer Peace computer',
           'player:declaration-expired person Peace computer',
         ],
+        feelings: ['computer to person: 80 to 82, for withdrawal'],
+        draws: 2,
         offered: [],
       });
     });
@@ -1183,7 +1372,7 @@ describe("the person's proposals", (): void => {
     const cold = (government: 'republic' | 'democracy', chance: number) =>
       hold(
         meet({
-          chance,
+          chance: [0, chance],
           computer: { government },
           feeling: 80,
           treaty: 'peace',
@@ -1192,12 +1381,13 @@ describe("the person's proposals", (): void => {
         ['DemandWithdrawal']
       );
 
-    it('agreed by a Democracy as cold', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (8). It says 0 units left.
+    it('agreed by a Democracy as cold, as it is today', async (): Promise<void> => {
       expect(await cold('democracy', 0.5)).eql({
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.2',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: DemandWithdrawal',
           'computer: Accept',
@@ -1211,16 +1401,19 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: ['civ2-diplomacy:units-withdrawn computer person 0'],
+        feelings: ['computer to person: 80 to 82, for withdrawal'],
+        draws: 2,
         offered: [],
       });
     });
 
-    it('one time in two agreed by a Republic as cold, the other time war', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (8). It says 0 units left.
+    it('one time in two agreed by a Republic as cold, the other time war, as it is today', async (): Promise<void> => {
       expect(await cold('republic', 0.49)).eql({
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.1',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: DemandWithdrawal',
           'computer: Accept',
@@ -1234,13 +1427,15 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: ['civ2-diplomacy:units-withdrawn computer person 0'],
+        feelings: ['computer to person: 80 to 82, for withdrawal'],
+        draws: 2,
         offered: [],
       });
       expect(await cold('republic', 0.5)).eql({
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.2',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: DemandWithdrawal',
           'computer: Decline',
@@ -1266,6 +1461,8 @@ describe("the person's proposals", (): void => {
           'player:declaration-expired computer Peace computer',
           'player:declaration-expired person Peace computer',
         ],
+        feelings: ['computer to person: 80 to 82, for withdrawal'],
+        draws: 2,
         offered: [],
       });
     });
@@ -1330,6 +1527,8 @@ describe("the person's proposals", (): void => {
         'unit:looks trireme 20',
         'civ2-diplomacy:alliance-cancelled person computer',
       ],
+      feelings: ['computer to person: 40 to 90, for cancel-alliance'],
+      draws: 1,
       offered: [],
     });
   });
@@ -1343,7 +1542,8 @@ describe("the person's proposals", (): void => {
         person: { advances: [Bronze], gold: 0, ...options.person },
       });
 
-    it('agreed: the person picks which advance it takes', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (5). It is no warmer.
+    it('agreed: the person picks which advance it takes, as it is today', async (): Promise<void> => {
       expect(
         await hold(behind({ picks: Alphabet }), 'person', [
           'ExchangeKnowledge',
@@ -1367,12 +1567,18 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: [
+          'advance:learned computer Bronze',
+          'advance:learned person Alphabet',
+        ],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('agreed for its second-best advance', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (5). It is no warmer.
+    it('agreed for its second-best advance, as it is today', async (): Promise<void> => {
       expect(
         await hold(
           behind({
@@ -1402,7 +1608,12 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: [
+          'advance:learned computer Bronze',
+          'advance:learned person Wheel',
+        ],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -1432,6 +1643,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -1461,7 +1674,56 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
+      });
+    });
+
+    it('refused a person who made a sneak attack on it, unless allied', async (): Promise<void> => {
+      const sneaky = (treaty: 'alliance' | 'peace') =>
+        hold(
+          behind({ flags: { 'person computer': SNEAK_ATTACK }, treaty }),
+          'person',
+          treaty === 'peace'
+            ? ['Decline', 'ExchangeKnowledge', 'Terminate']
+            : ['ExchangeKnowledge', 'Terminate']
+        );
+
+      expect(await sneaky('peace')).eql({
+        steps: [
+          'person: Initiate',
+          'computer: Accept',
+          'computer: says civ2.greeting.0',
+          'computer: DemandTribute Bronze',
+          'person: Decline (of Decline, Accept)',
+          'computer: says civ2.attitude-peace',
+          'person: ExchangeKnowledge Bronze',
+          'computer: Decline',
+          'person: Terminate',
+        ],
+        changes: {
+          'person to computer: flags': [
+            'SNEAK_ATTACK, EVER_MET',
+            'SNEAK_ATTACK, MET_THIS_TURN, EVER_MET',
+          ],
+          'computer to person: patience spent': [0, 1],
+          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+        },
+        events: [],
+        feelings: [],
+        draws: 1,
+        offered: [],
+      });
+      expect((await sneaky('alliance')).changes).eql({
+        'person: advances': ['Bronze', 'Bronze, Wheel'],
+        'computer: advances': ['Wheel, Alphabet', 'Wheel, Alphabet, Bronze'],
+        'person to computer: flags': [
+          'SNEAK_ATTACK, EVER_MET',
+          'SNEAK_ATTACK, MET_THIS_TURN, EVER_MET',
+        ],
+        'computer to person: patience spent': [0, 1],
+        'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
       });
     });
 
@@ -1491,11 +1753,14 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('agreed above King while it builds something else', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (5). It is no warmer.
+    it('agreed above King while it builds something else, as it is today', async (): Promise<void> => {
       expect(
         await hold(
           meet({
@@ -1530,12 +1795,18 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: [
+          'advance:learned computer Bronze',
+          'advance:learned person Wheel',
+        ],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('sold, not exchanged, to a cooling world leader, unless it offers a key to its armies', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (5). The exchange agreed to makes it no warmer.
+    it('sold, not exchanged, to a cooling world leader, unless it offers a key to its armies, as it is today', async (): Promise<void> => {
       const leader = (
         advance: typeof Wheel,
         raised: number,
@@ -1582,7 +1853,9 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['gold:received computer 260', 'advance:learned person Wheel'],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
       expect(await leader(Bronze, 1, ['Decline', 'Terminate'])).eql({
@@ -1605,6 +1878,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
       expect(await leader(Gunpowder, 2, ['Terminate'])).eql({
@@ -1629,7 +1904,12 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: [
+          'advance:learned computer Gunpowder',
+          'advance:learned person Wheel',
+        ],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -1663,11 +1943,14 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
 
-    it('a sale offered instead, and bought: the exchange is still refused', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (7). The same of an exchange asked of any of them.
+    it('a sale offered instead, and bought: the exchange is still refused, as it is today', async (): Promise<void> => {
       expect(
         await hold(
           behind({ feeling: 70, person: { gold: 2000 }, treaty: 'contact' }),
@@ -1697,7 +1980,12 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 2],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: [
+          'gold:received computer 420',
+          'advance:learned person Alphabet',
+        ],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -1730,6 +2018,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -1753,16 +2043,16 @@ describe("the person's proposals", (): void => {
 
     it('its price paid: it goes to war, and the target never learns why', async (): Promise<void> => {
       expect(
-        await hold(hired({ treaties: { 'person third': 'peace' } }), 'person', [
-          'JoinWar',
-          'Accept',
-          'Terminate',
-        ])
+        await hold(
+          hired({ chance: [0, 0.5], treaties: { 'person third': 'peace' } }),
+          'person',
+          ['JoinWar', 'Accept', 'Terminate']
+        )
       ).eql({
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.2',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: JoinWar third',
           'computer: DemandTribute 50 gold',
@@ -1789,7 +2079,9 @@ describe("the person's proposals", (): void => {
             'RECENT_CONTACT, WAR_THIS_TURN, EVER_MET',
           ],
         },
-        events: [],
+        events: ['gold:received computer 50'],
+        feelings: [],
+        draws: 2,
         offered: [],
       });
     });
@@ -1815,6 +2107,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -1844,6 +2138,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -1851,7 +2147,7 @@ describe("the person's proposals", (): void => {
     it('found out by a target at peace with the person: the person is at war with it too, and it holds a vendetta', async (): Promise<void> => {
       expect(
         await hold(
-          hired({ chance: 0.49, treaties: { 'person third': 'peace' } }),
+          hired({ chance: [0, 0.49], treaties: { 'person third': 'peace' } }),
           'person',
           ['JoinWar', 'Accept', 'Terminate']
         )
@@ -1859,7 +2155,7 @@ describe("the person's proposals", (): void => {
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.1',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: JoinWar third',
           'computer: DemandTribute 50 gold',
@@ -1894,10 +2190,13 @@ describe("the person's proposals", (): void => {
           ],
         },
         events: [
+          'gold:received computer 50',
           'diplomacy:declaration-expired Peace person',
           'player:declaration-expired person Peace person',
           'player:declaration-expired third Peace person',
         ],
+        feelings: ['third to person: 25 to 50, for mercenary'],
+        draws: 2,
         offered: [],
       });
     });
@@ -1905,7 +2204,10 @@ describe("the person's proposals", (): void => {
     it("found out by the person's ally: the alliance ends", async (): Promise<void> => {
       expect(
         await hold(
-          hired({ chance: 0.49, treaties: { 'person third': 'alliance' } }),
+          hired({
+            chance: [0, 0.49],
+            treaties: { 'person third': 'alliance' },
+          }),
           'person',
           ['JoinWar', 'Accept', 'Terminate']
         )
@@ -1913,7 +2215,7 @@ describe("the person's proposals", (): void => {
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.1',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: JoinWar third',
           'computer: DemandTribute 50 gold',
@@ -1943,17 +2245,20 @@ describe("the person's proposals", (): void => {
           ],
         },
         events: [
+          'gold:received computer 50',
           'diplomacy:declaration-expired Alliance person',
           'player:declaration-expired person Alliance person',
           'player:declaration-expired third Alliance person',
         ],
+        feelings: ['third to person: 25 to 50, for mercenary'],
+        draws: 2,
         offered: [],
       });
     });
 
     it('found out by a target with no treaty with the person: nothing more', async (): Promise<void> => {
       expect(
-        await hold(hired({ chance: 0.49 }), 'person', [
+        await hold(hired({ chance: [0, 0.49] }), 'person', [
           'JoinWar',
           'Accept',
           'Terminate',
@@ -1962,7 +2267,7 @@ describe("the person's proposals", (): void => {
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.1',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: JoinWar third',
           'computer: DemandTribute 50 gold',
@@ -1989,7 +2294,9 @@ describe("the person's proposals", (): void => {
             'RECENT_CONTACT, WAR_THIS_TURN, EVER_MET',
           ],
         },
-        events: [],
+        events: ['gold:received computer 50'],
+        feelings: [],
+        draws: 2,
         offered: [],
       });
     });
@@ -2039,6 +2346,7 @@ describe("the person's proposals", (): void => {
           ],
         },
         events: [
+          'gold:received computer 300',
           'diplomacy:declaration-expired Peace computer',
           'player:declaration-expired computer Peace computer',
           'player:declaration-expired third Peace computer',
@@ -2046,6 +2354,8 @@ describe("the person's proposals", (): void => {
           'player:declaration-expired computer Alliance computer',
           'player:declaration-expired third Alliance computer',
         ],
+        feelings: [],
+        draws: 2,
         offered: [],
       });
     });
@@ -2095,9 +2405,34 @@ describe("the person's proposals", (): void => {
             'RECENT_CONTACT, WAR_THIS_TURN, EVER_MET',
           ],
         },
-        events: [],
+        events: [
+          'advance:learned computer Writing',
+          'advance:learned computer Bronze',
+        ],
+        feelings: [],
+        draws: 2,
         offered: [],
       });
+    });
+
+    it('the price: two advances from 1000 gold, and gold below it', async (): Promise<void> => {
+      const asked = async (gold: number): Promise<string[]> =>
+        (
+          await hold(
+            hired({
+              computer: { gold },
+              person: { advances: [Bronze, Writing], gold: 900 },
+            }),
+            'person',
+            ['Decline', 'JoinWar', 'Accept', 'Terminate']
+          )
+        ).events.filter((event) => !event.startsWith('player:'));
+
+      expect(await asked(1000)).eql([
+        'advance:learned computer Writing',
+        'advance:learned computer Bronze',
+      ]);
+      expect(await asked(999)).eql(['gold:received computer 50']);
     });
 
     it('the price of a richer computer player: two advances, refused', async (): Promise<void> => {
@@ -2128,6 +2463,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -2157,6 +2494,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -2183,6 +2522,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -2223,6 +2564,8 @@ describe("the person's proposals", (): void => {
             ],
           },
           events: ['civ2-diplomacy:maps-shared person computer'],
+          feelings: [],
+          draws: 1,
           offered: [],
         }
       );
@@ -2257,6 +2600,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: ['civ2-diplomacy:maps-shared person computer'],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -2283,6 +2628,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -2316,7 +2663,12 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [2, 0],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['gold:received computer 100', 'gold:received computer 300'],
+        feelings: [
+          'computer to person: 40 to 28, for gift',
+          'computer to person: 28 to 1, for gift',
+        ],
+        draws: 1,
         offered: [],
       });
     });
@@ -2347,7 +2699,9 @@ describe("the person's proposals", (): void => {
           'computer to person: attitude': [40, 24],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['advance:learned computer Writing'],
+        feelings: ['computer to person: 40 to 24, for gift'],
+        draws: 1,
         offered: [],
       });
     });
@@ -2378,7 +2732,9 @@ describe("the person's proposals", (): void => {
           'computer to person: attitude': [40, 32],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [],
+        events: ['advance:learned computer Bronze'],
+        feelings: ['computer to person: 40 to 32, for gift'],
+        draws: 1,
         offered: [],
       });
     });
@@ -2409,7 +2765,7 @@ describe("the person's proposals", (): void => {
 
     it("of its strongest unit: it goes to the computer player's nearest city, its orders dropped", async (): Promise<void> => {
       expect(
-        await hold(giving({ chance: 0.5 }), 'person', [
+        await hold(giving({ chance: [0, 0.5] }), 'person', [
           'Gift catapult',
           'Terminate',
         ])
@@ -2417,7 +2773,7 @@ describe("the person's proposals", (): void => {
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.2',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: Gift catapult',
           'computer: Accept',
@@ -2434,13 +2790,15 @@ describe("the person's proposals", (): void => {
           'unit:transferred catapult computer nobody',
           'unit:looks catapult 21',
         ],
+        feelings: ['computer to person: 40 to 28, for gift'],
+        draws: 2,
         offered: [],
       });
     });
 
     it('of a unit one time in two teaches it an advance toward the one the unit needs', async (): Promise<void> => {
       expect(
-        await hold(giving({ chance: 0.49 }), 'person', [
+        await hold(giving({ chance: [0, 0.49] }), 'person', [
           'Gift catapult',
           'Terminate',
         ])
@@ -2448,7 +2806,7 @@ describe("the person's proposals", (): void => {
         steps: [
           'person: Initiate',
           'computer: Accept',
-          'computer: says civ2.greeting.1',
+          'computer: says civ2.greeting.0',
           'computer: says civ2.howdy-peace',
           'person: Gift catapult',
           'computer: Accept',
@@ -2465,7 +2823,10 @@ describe("the person's proposals", (): void => {
         events: [
           'unit:transferred catapult computer nobody',
           'unit:looks catapult 21',
+          'advance:learned computer BronzeWorking',
         ],
+        feelings: ['computer to person: 40 to 28, for gift'],
+        draws: 2,
         offered: [],
       });
     });
@@ -2514,6 +2875,54 @@ describe("the person's proposals", (): void => {
           'unit:transferred catapult computer nobody',
           'unit:looks catapult 21',
         ],
+        feelings: ['computer to person: 40 to 34, for gift'],
+        draws: 1,
+        offered: [],
+      });
+    });
+
+    it('of a unit refused by a computer player with the stronger army', async (): Promise<void> => {
+      // The person's army is 9, the catapult's 7 and the warriors' 2.
+      const armed = (attack: number) =>
+        hold(
+          giving({
+            chance: 0.5,
+            computer: {
+              cities: [{ name: 'Ur', at: 21 }],
+              units: [{ name: 'elephant', at: 22, attack }],
+            },
+          }),
+          'person',
+          ['Gift catapult', 'Terminate']
+        );
+
+      expect((await armed(8)).steps).eql([
+        'person: Initiate',
+        'computer: Accept',
+        'computer: says civ2.greeting.2',
+        'computer: says civ2.howdy-peace',
+        'person: Gift catapult',
+        'computer: Accept',
+        'person: Terminate',
+      ]);
+      expect(await armed(9)).eql({
+        steps: [
+          'person: Initiate',
+          'computer: Accept',
+          'computer: says civ2.greeting.2',
+          'computer: says civ2.howdy-peace',
+          'person: Gift catapult',
+          'computer: Decline',
+          'person: Terminate',
+        ],
+        changes: {
+          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+          'computer to person: patience spent': [0, 1],
+          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+        },
+        events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -2540,6 +2949,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });
@@ -2583,6 +2994,8 @@ describe("the person's proposals", (): void => {
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
+        feelings: [],
+        draws: 1,
         offered: [],
       });
     });

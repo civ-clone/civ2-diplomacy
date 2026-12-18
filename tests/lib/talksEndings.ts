@@ -13,6 +13,8 @@ import {
 } from '@civ-clone/base-diplomacy/lib/lastContact';
 import position, { Side } from './position';
 import Advance from '@civ-clone/core-science/Advance';
+import AttitudeChanged from '@civ-clone/core-diplomacy/Rules/Attitude/Changed';
+import BorderRecord from '../../Records/BorderRecord';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Declaration from '@civ-clone/core-diplomacy/Declaration';
 import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
@@ -35,6 +37,7 @@ import SenateRecord from '../../Records/SenateRecord';
 import SenateScandal from '../../Rules/SenateScandal';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import callForHelp, { callAlly } from '../../lib/callForHelp';
+import { getRules } from '../../registerRules';
 import { noteIntruders } from '../../lib/border';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
@@ -109,12 +112,14 @@ export interface Meet {
   // The turn the two last met, `null` if they never have, and whether they are in contact.
   met?: number | null;
   contact?: boolean;
+  // Any who have never met (`'person third'`): no contact was ever made.
+  strangers?: string[];
   // Whose help against whom the computer player will ask for, as the person's ally.
   callsForHelpAgainst?: string;
   // The person's units the computer player wants gone, by name.
   intruders?: string[];
-  // What every chance drawn in the talks comes to.
-  chance?: number;
+  // What every chance drawn in the talks comes to, or each in turn: exactly as many as are drawn.
+  chance?: number | number[];
   // The advance the person picks when asked to, the first offered unless given.
   picks?: typeof Advance;
 }
@@ -124,6 +129,53 @@ const flagNames = Object.entries(flags).filter(
     typeof entry[1] === 'number' &&
     !['TURN_BITS', 'SIGNING_CLEARS', 'WAR_END_CLEARS'].includes(entry[0])
 );
+
+/**
+ * Every rule the talks run by, registered in one place, once everything the rules read is there for them to hold on
+ *  to. THIS WIRING IS THE ONLY PART OF THESE TESTS A REBUILD MAY CHANGE (it will add core-deal's rules here). What the
+ *  tests expect stays as it is.
+ */
+const registerTheRules = ({
+  costOf,
+  dependencies,
+  emitted,
+  felt,
+  random,
+}: {
+  costOf: (item: unknown) => number | undefined;
+  dependencies: ReturnType<typeof position>['dependencies'];
+  emitted: unknown[][];
+  felt: (
+    holder: Player,
+    toward: Player,
+    from: number | undefined,
+    to: number,
+    reason: string | undefined
+  ) => void;
+  random: () => number;
+}): void => {
+  const engine = {
+    emit: (...event: unknown[]) => emitted.push(event),
+  } as any;
+
+  dependencies.ruleRegistry.register(
+    ...getRules(dependencies, { engine, rng: random as any }),
+    new BuildCost(
+      new Criterion(
+        (item: { item(): unknown }) => costOf(item.item()) !== undefined
+      ),
+      new Effect((item: { item(): unknown }) => ({
+        value: () => costOf(item.item()),
+      })) as any
+    ),
+    new SenateScandal(
+      new Effect((player: Player, other: Player): void => {
+        emitted.push(['senate:scandal', player, other]);
+      })
+    ),
+    new AttitudeChanged(new Effect(felt))
+  );
+};
 
 export const meet = (options: Meet = {}) => {
   const {
@@ -144,16 +196,33 @@ export const meet = (options: Meet = {}) => {
     ],
     names = parties.map(([name]) => name),
     // Attitudes are drawn as players make contact: 0 until the talks open.
-    dial = { value: 0 },
+    dial = { drawn: 0, open: false },
+    random = (): number => {
+      if (!dial.open) {
+        return 0;
+      }
+
+      // One more than was given fails the talks as they end (`hold`).
+      return Array.isArray(chance)
+        ? chance[dial.drawn++] ?? 0
+        : (dial.drawn++, chance);
+    },
     setUp = position(
       parties.map(([name, { cities, map, senate, units, ...side }]) => ({
         ...side,
         human: name === 'person',
       })),
-      { level, turn, random: () => dial.value }
+      { level, registerRules: false, turn }
     ),
-    { dependencies, emitted, interactionRegistry, players, ruleRegistry } =
-      setUp,
+    {
+      advances,
+      dependencies,
+      emitted,
+      gold,
+      interactionRegistry,
+      players,
+      ruleRegistry,
+    } = setUp,
     called = (name: string): Player => {
       const index = names.indexOf(name);
 
@@ -169,6 +238,10 @@ export const meet = (options: Meet = {}) => {
 
       return [called(one), called(other)];
     },
+    strange = (one: Player, other: Player): boolean =>
+      (options.strangers ?? []).some((pair) =>
+        [one, other].every((player) => pairOf(pair).includes(player))
+      ),
     tiles: Tile[] = Array.from({ length: ROW }, (_, index) =>
       Object.assign(Object.create(Tile.prototype), {
         isWater: () => !isLand(index),
@@ -244,7 +317,9 @@ export const meet = (options: Meet = {}) => {
         };
       })
     ),
-    asked: string[] = [];
+    asked: string[] = [],
+    feelings: string[] = [],
+    research = dependencies.playerResearchRegistry;
 
   Object.assign(dependencies.landMassRegistry, { entries: () => landMasses });
   Object.assign(dependencies.unitRegistry, {
@@ -302,23 +377,50 @@ export const meet = (options: Meet = {}) => {
     },
   });
 
-  ruleRegistry.register(
-    new BuildCost(
-      new Criterion((item: { item(): unknown }) => kindOf.has(item.item())),
-      new Effect((item: { item(): unknown }) => ({
-        value: () => kindOf.get(item.item())!.cost ?? 10,
-      })) as any
-    ),
-    new SenateScandal(
-      new Effect((player: Player, other: Player): void => {
-        emitted.push(['senate:scandal', player, other]);
-      })
-    )
-  );
+  // What each is paid, and learns, is heard in its place among the events.
+  Object.assign(dependencies, {
+    playerResearchRegistry: {
+      getByPlayer: (player: Player) => ({
+        ...research.getByPlayer(player),
+        addAdvance: (AdvanceType: typeof Advance): void => {
+          advances.get(player)!.push(AdvanceType);
+          emitted.push(['advance:learned', player, AdvanceType.name]);
+        },
+      }),
+    },
+    playerTreasuryRegistry: {
+      getByPlayerAndType: (player: Player) => ({
+        value: () => gold.get(player)!,
+        add: (value: number): void => {
+          gold.set(player, gold.get(player)! + value);
+          emitted.push(['gold:received', player, value]);
+        },
+        subtract: (value: number): void => {
+          gold.set(player, gold.get(player)! - value);
+        },
+      }),
+    },
+  });
+
+  registerTheRules({
+    costOf: (item) =>
+      kindOf.has(item) ? kindOf.get(item)!.cost ?? 10 : undefined,
+    dependencies,
+    emitted,
+    felt: (holder, toward, from, to, reason) =>
+      feelings.push(
+        `${nameOf(holder)} to ${nameOf(toward)}: ${
+          from ?? 'none'
+        } to ${to}, for ${reason ?? 'no reason'}`
+      ),
+    random,
+  });
 
   players.forEach((one, index) =>
     players.slice(index + 1).forEach((other) => {
-      makeContact(interactionRegistry, one, other, ruleRegistry, setUp.clock);
+      if (!strange(one, other)) {
+        makeContact(interactionRegistry, one, other, ruleRegistry, setUp.clock);
+      }
     })
   );
 
@@ -401,7 +503,9 @@ export const meet = (options: Meet = {}) => {
       );
 
       // A turn below 0 stands for never.
-      recordContact(dependencies, one, other, met ?? -1);
+      if (!strange(one, other)) {
+        recordContact(dependencies, one, other, met ?? -1);
+      }
     })
   );
 
@@ -417,12 +521,16 @@ export const meet = (options: Meet = {}) => {
   );
 
   emitted.length = 0;
-  dial.value = chance;
+  feelings.length = 0;
+  dial.open = true;
 
   return {
     ...setUp,
     asked,
     called,
+    chance,
+    dial,
+    feelings,
     maps,
     computer: called('computer'),
     nameOf,
@@ -520,6 +628,16 @@ export const snapshot = (setUp: SetUp): State => {
             (interaction) =>
               interaction instanceof Embassy && interaction.holder() === one
           ).length;
+        state[`${pair}: units noted`] = list(
+          interactionRegistry
+            .getByPlayers(one, other)
+            .flatMap((interaction) =>
+              interaction instanceof BorderRecord &&
+              interaction.holder() === one
+                ? interaction.intruders()
+                : []
+            )
+        );
         state[`${pair}: call for help against`] =
           help === null ? 'nobody' : nameOf(help);
       })
@@ -600,7 +718,12 @@ export interface Held {
   // Every step, in order; the person's answers with what they could choose from.
   steps: string[];
   changes: ReturnType<typeof changes>;
+  // What was announced, paid and learned, in order.
   events: string[];
+  // Each change of attitude, and the reason given for it.
+  feelings: string[];
+  // How many chances were drawn.
+  draws: number;
   // The steps offered to the person when the script ran out: none once the talks are over.
   offered: string[];
 }
@@ -709,10 +832,20 @@ export const hold = async (
     );
   }
 
+  if (Array.isArray(setUp.chance) && setUp.dial.drawn !== setUp.chance.length) {
+    throw new Error(
+      `${setUp.chance.length} chances given, ${
+        setUp.dial.drawn
+      } drawn: ${steps.join('; ')}`
+    );
+  }
+
   return {
     steps,
     changes: changes(before, snapshot(setUp)),
     events: emitted.map((event) => describeEvent(setUp, event)),
+    feelings: setUp.feelings,
+    draws: setUp.dial.drawn,
     offered,
   };
 };
