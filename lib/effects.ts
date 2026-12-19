@@ -1,5 +1,6 @@
 import {
   AGGRESSOR,
+  CEASEFIRE_LINGERS,
   CHANGED_THIS_TURN,
   SIGNING_CLEARS,
   TRIBUTE,
@@ -15,6 +16,7 @@ import {
   makeCeasefire,
   makePeace,
 } from '@civ-clone/base-diplomacy/lib/declareWar';
+import Ceasefire from '@civ-clone/base-diplomacy-declaration-ceasefire/Ceasefire';
 import Advance from '@civ-clone/core-science/Advance';
 import DiplomaticMissions from '@civ-clone/base-unit-trait-diplomatic-missions/DiplomaticMissions';
 import TradeMissions from '@civ-clone/base-unit-trait-trade-missions/TradeMissions';
@@ -82,8 +84,17 @@ export const signPeaceBetweenPeople = (
   player: Player,
   other: Player
 ): void => {
+  // As in talks, a peace signed during a ceasefire still carries it, for what breaking it costs.
+  const fromCeasefire =
+    activeDeclarations(dependencies, Ceasefire, player, other).length > 0;
+
   makeTreatyPeace(dependencies, player, other);
-  setBoth(dependencies, player, other, CHANGED_THIS_TURN);
+  setBoth(
+    dependencies,
+    player,
+    other,
+    CHANGED_THIS_TURN | (fromCeasefire ? CEASEFIRE_LINGERS : 0)
+  );
   recordContact(dependencies, player, other, dependencies.turn.value());
 };
 
