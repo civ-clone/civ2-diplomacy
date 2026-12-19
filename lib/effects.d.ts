@@ -19,6 +19,15 @@ export declare const makeTreatyPeace: (
   other: Player
 ) => void;
 /**
+ * Two people making peace, outside any talks: the treaty, as above, signed this turn, and contact now. What either feels
+ *  or has patience for is a computer player's, so it's left alone.
+ */
+export declare const signPeaceBetweenPeople: (
+  dependencies: Dependencies,
+  player: Player,
+  other: Player
+) => void;
+/**
  * `diplo_sign_peace_treaty` (`:1074`): peace signed this turn (`0x4004`), any war ended, the computer player's attitude
  *  50 or below, its patience reset, contact now.
  */

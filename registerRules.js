@@ -13,6 +13,7 @@ const detonated_1 = require("@civ-clone/base-diplomacy/lib/rules/detonated");
 const interaction_1 = require("@civ-clone/base-diplomacy/lib/rules/interaction");
 const senate_1 = require("./lib/senate");
 const mayNegotiate_1 = require("@civ-clone/base-diplomacy/lib/rules/mayNegotiate");
+const offers_1 = require("@civ-clone/base-diplomacy/lib/rules/offers");
 const readers_1 = require("./lib/readers");
 const senate_2 = require("./lib/senate");
 const numbers_1 = require("./lib/numbers");
@@ -35,6 +36,7 @@ const kept = (rules, ...names) => rules.filter((rule) => names.some((name) => ru
  * - reputation: lost by breaking treaties, recovered on schedule;
  * - the Senate, on a roll kept each turn;
  * - ceasefires, alliances and two computer players meeting, at the start of each turn;
+ * - peace one person offers another, outside any talks;
  * - contact when units meet, when talks open and when an embassy is made.
  */
 const getRules = (dependencies, game) => {
@@ -52,6 +54,10 @@ const getRules = (dependencies, game) => {
         ...(0, talks_1.proposalAvailableRules)(exports.PREFIX, dependencies, republican),
         ...(0, mayNegotiate_1.default)(exports.PREFIX, dependencies, read.isHuman, numbers_1.spacing),
         ...(0, terms_1.default)(exports.PREFIX, dependencies, game.engine, random),
+        // As a computer player's peace: the Senate steps in, on its roll, against refusing.
+        ...(0, offers_1.default)(exports.PREFIX, dependencies, {
+            senateAccepts: (player, other) => (0, senate_1.senateBlocks)(dependencies, player, other, 'refuse-offer'),
+        }),
         ...(0, talks_1.beforeCarriedOutRules)(exports.PREFIX, dependencies),
         ...(0, talks_1.resolvedRules)(exports.PREFIX, dependencies, game.engine, random),
         ...(0, talks_1.attitudeRules)(exports.PREFIX, dependencies),

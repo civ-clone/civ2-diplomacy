@@ -19,6 +19,7 @@ import {
   sendHome,
   signCeasefire,
   signPeace,
+  signPeaceBetweenPeople,
   withdrawUnits,
 } from '../effects';
 import { kindIs, termIs } from '@civ-clone/core-deal/criteria';
@@ -40,6 +41,7 @@ import Game from '@civ-clone/core-game/Game';
 import Gift from '@civ-clone/library-diplomacy/Proposals/Gift';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
+import Offer from '@civ-clone/base-diplomacy/Offer';
 import OpenTerm from '@civ-clone/core-deal/OpenTerm';
 import { Order } from '@civ-clone/core-deal/carryOut';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
@@ -104,12 +106,14 @@ export const termRules = (
   const rule = (
       name: string,
       Kind: TermType,
-      run: (term: any) => void
+      run: (term: any, putAs: DataObject | null) => void
     ): TermCarriedOut =>
       new TermCarriedOut(
         `${prefix}:deal/carried-out/${name}`,
         termIs(Kind),
-        new Effect((term: Term): void => run(term))
+        new Effect((term: Term, deal: Deal, putAs: DataObject | null): void =>
+          run(term, putAs)
+        )
       ),
     treaty = (
       name: string,
@@ -118,10 +122,14 @@ export const termRules = (
         dependencies: Dependencies,
         computer: Player,
         person: Player
-      ) => void
+      ) => void,
+      // How two people sign it, when one offered it to the other: neither is a computer player, whoever minds its seat.
+      signOffered: typeof sign = sign
     ): TermCarriedOut =>
-      rule(name, Kind, (term: Term) =>
-        human(dependencies, term.from())
+      rule(name, Kind, (term: Term, putAs: DataObject | null) =>
+        putAs instanceof Offer
+          ? signOffered(dependencies, term.from(), term.to())
+          : human(dependencies, term.from())
           ? sign(dependencies, term.to(), term.from())
           : sign(dependencies, term.from(), term.to())
       );
@@ -156,7 +164,7 @@ export const termRules = (
 
     treaty('alliance', AllianceTerm, formAlliance),
     treaty('ceasefire', CeasefireTerm, signCeasefire),
-    treaty('peace', PeaceTerm, signPeace),
+    treaty('peace', PeaceTerm, signPeace, signPeaceBetweenPeople),
 
     new TermCarriedOut(
       `${prefix}:deal/carried-out/end-alliance`,

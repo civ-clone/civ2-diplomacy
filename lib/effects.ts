@@ -74,6 +74,20 @@ export const makeTreatyPeace = (
 };
 
 /**
+ * Two people making peace, outside any talks: the treaty, as above, signed this turn, and contact now. What either feels
+ *  or has patience for is a computer player's, so it's left alone.
+ */
+export const signPeaceBetweenPeople = (
+  dependencies: Dependencies,
+  player: Player,
+  other: Player
+): void => {
+  makeTreatyPeace(dependencies, player, other);
+  setBoth(dependencies, player, other, CHANGED_THIS_TURN);
+  recordContact(dependencies, player, other, dependencies.turn.value());
+};
+
+/**
  * `diplo_sign_peace_treaty` (`:1074`): peace signed this turn (`0x4004`), any war ended, the computer player's attitude
  *  50 or below, its patience reset, contact now.
  */

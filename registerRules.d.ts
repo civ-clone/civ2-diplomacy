@@ -13,6 +13,7 @@ export { dependenciesOf };
  * - reputation: lost by breaking treaties, recovered on schedule;
  * - the Senate, on a roll kept each turn;
  * - ceasefires, alliances and two computer players meeting, at the start of each turn;
+ * - peace one person offers another, outside any talks;
  * - contact when units meet, when talks open and when an embassy is made.
  */
 export declare const getRules: (
