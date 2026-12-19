@@ -24,8 +24,9 @@ import { SENATE_RULE } from './RuleIds';
 import SenateIntervenes from '@civ-clone/base-government-senate/Rules/SenateIntervenes';
 import baseDetonatedRules from '@civ-clone/base-diplomacy/lib/rules/detonated';
 import baseInteractionRules from '@civ-clone/base-diplomacy/lib/rules/interaction';
-import { civ2SenateIntervenes } from './lib/senate';
+import { civ2SenateIntervenes, senateBlocks } from './lib/senate';
 import mayNegotiateRules from '@civ-clone/base-diplomacy/lib/rules/mayNegotiate';
+import offerRules from '@civ-clone/base-diplomacy/lib/rules/offers';
 import readers from './lib/readers';
 import { senateGovernment } from './lib/senate';
 import { spacing } from './lib/numbers';
@@ -60,6 +61,7 @@ const kept = <T extends Rule<any, any>>(rules: T[], ...names: string[]): T[] =>
  * - reputation: lost by breaking treaties, recovered on schedule;
  * - the Senate, on a roll kept each turn;
  * - ceasefires, alliances and two computer players meeting, at the start of each turn;
+ * - peace one person offers another, outside any talks;
  * - contact when units meet, when talks open and when an embassy is made.
  */
 export const getRules = (
@@ -89,6 +91,11 @@ export const getRules = (
     ...proposalAvailableRules(PREFIX, dependencies, republican),
     ...mayNegotiateRules(PREFIX, dependencies, read.isHuman, spacing),
     ...termRules(PREFIX, dependencies, game.engine, random),
+    // As a computer player's peace: the Senate steps in, on its roll, against refusing.
+    ...offerRules(PREFIX, dependencies, {
+      senateAccepts: (player: Player, other: Player): boolean =>
+        senateBlocks(dependencies, player, other, 'refuse-offer'),
+    }),
     ...beforeCarriedOutRules(PREFIX, dependencies),
     ...resolvedRules(PREFIX, dependencies, game.engine, random),
     ...attitudeRules(PREFIX, dependencies),
