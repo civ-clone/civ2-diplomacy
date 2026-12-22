@@ -7,22 +7,20 @@ import {
   cityCount,
   power,
   rankFromTop,
-  traitScore,
 } from '@civ-clone/base-diplomacy/lib/standing';
+import {
+  AggressionScale,
+  DevelopmentScale,
+  MilitarismScale,
+} from '@civ-clone/core-civilization/LeaderScale';
 import Advance from '@civ-clone/core-science/Advance';
-import Aggressive from '@civ-clone/base-leader-trait-aggression/Aggression/Aggressive';
-import Civilized from '@civ-clone/base-leader-trait-militarism/Militarism/Civilized';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Dependencies from './Dependencies';
-import Expansionist from '@civ-clone/base-leader-trait-development/Development/Expansionist';
-import Friendly from '@civ-clone/base-leader-trait-aggression/Aggression/Friendly';
-import Militaristic from '@civ-clone/base-leader-trait-militarism/Militarism/Militaristic';
-import Perfectionist from '@civ-clone/base-leader-trait-development/Development/Perfectionist';
 import Player from '@civ-clone/core-player/Player';
-import Trait from '@civ-clone/core-civilization/Trait';
 import { hasVendetta } from '@civ-clone/library-diplomacy/lib/holds';
 import isHuman from '@civ-clone/civ2-difficulty/isHuman';
 import { launchedPerson } from './spaceRace';
+import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
 import { rankings } from '@civ-clone/core-power/lib/rank';
 import { levelOf } from '@civ-clone/civ2-difficulty/level';
 
@@ -84,21 +82,15 @@ export const cities = cityCount;
 
 /** The leader's attack attitude: 1 aggressive, −1 friendly (rational), 0 otherwise. */
 export const attack = (dependencies: Dependencies, player: Player): number =>
-  traitScore(dependencies, player, (trait: Trait) =>
-    trait instanceof Aggressive ? 1 : trait instanceof Friendly ? -1 : 0
-  );
+  roundedPlayerPlace(dependencies.traitRegistry, player, AggressionScale);
 
 /** The leader's expansion attitude: 1 expansionist, −1 perfectionist, 0 otherwise. */
 export const expand = (dependencies: Dependencies, player: Player): number =>
-  traitScore(dependencies, player, (trait: Trait) =>
-    trait instanceof Expansionist ? 1 : trait instanceof Perfectionist ? -1 : 0
-  );
+  roundedPlayerPlace(dependencies.traitRegistry, player, DevelopmentScale);
 
 /** The leader's civilization attitude: 1 civilized, −1 militaristic, 0 otherwise. */
 export const civilize = (dependencies: Dependencies, player: Player): number =>
-  traitScore(dependencies, player, (trait: Trait) =>
-    trait instanceof Civilized ? 1 : trait instanceof Militaristic ? -1 : 0
-  );
+  0 - roundedPlayerPlace(dependencies.traitRegistry, player, MilitarismScale);
 
 /** The treaty between the two (`base-diplomacy`'s `TreatyLevel`). */
 export const treaty = (
