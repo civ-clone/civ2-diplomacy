@@ -1542,8 +1542,8 @@ describe("the person's proposals", (): void => {
         person: { advances: [Bronze], gold: 0, ...options.person },
       });
 
-    // civ-clone/web-renderer#2206 (5). It is no warmer.
-    it('agreed: the person picks which advance it takes, as it is today', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (5).
+    it('agreed: the person picks which advance it takes, and it is warmer for it', async (): Promise<void> => {
       expect(
         await hold(behind({ picks: Alphabet }), 'person', [
           'ExchangeKnowledge',
@@ -1565,20 +1565,21 @@ describe("the person's proposals", (): void => {
           'computer: advances': ['Wheel, Alphabet', 'Wheel, Alphabet, Bronze'],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: patience spent': [0, 1],
+          'computer to person: attitude': [40, 38],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [
           'advance:learned computer Bronze',
           'advance:learned person Alphabet',
         ],
-        feelings: [],
+        feelings: ['computer to person: 40 to 38, for exchange-knowledge'],
         draws: 1,
         offered: [],
       });
     });
 
-    // civ-clone/web-renderer#2206 (5). It is no warmer.
-    it('agreed for its second-best advance, as it is today', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (5).
+    it('agreed for its second-best advance: half as much warmer', async (): Promise<void> => {
       expect(
         await hold(
           behind({
@@ -1606,13 +1607,14 @@ describe("the person's proposals", (): void => {
           'computer: advances': ['Wheel', 'Wheel, Bronze'],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: patience spent': [0, 1],
+          'computer to person: attitude': [40, 39],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [
           'advance:learned computer Bronze',
           'advance:learned person Wheel',
         ],
-        feelings: [],
+        feelings: ['computer to person: 40 to 39, for exchange-knowledge'],
         draws: 1,
         offered: [],
       });
@@ -1723,6 +1725,7 @@ describe("the person's proposals", (): void => {
           'SNEAK_ATTACK, MET_THIS_TURN, EVER_MET',
         ],
         'computer to person: patience spent': [0, 1],
+        'computer to person: attitude': [40, 38],
         'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
       });
     });
@@ -1759,8 +1762,8 @@ describe("the person's proposals", (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (5). It is no warmer.
-    it('agreed above King while it builds something else, as it is today', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (5).
+    it('agreed above King while it builds something else', async (): Promise<void> => {
       expect(
         await hold(
           meet({
@@ -1793,20 +1796,21 @@ describe("the person's proposals", (): void => {
           'computer: advances': ['Wheel', 'Wheel, Bronze'],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: patience spent': [0, 1],
+          'computer to person: attitude': [40, 38],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [
           'advance:learned computer Bronze',
           'advance:learned person Wheel',
         ],
-        feelings: [],
+        feelings: ['computer to person: 40 to 38, for exchange-knowledge'],
         draws: 1,
         offered: [],
       });
     });
 
-    // civ-clone/web-renderer#2206 (5). The exchange agreed to makes it no warmer.
-    it('sold, not exchanged, to a cooling world leader, unless it offers a key to its armies, as it is today', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (5).
+    it('sold, not exchanged, to a cooling world leader, unless it offers a key to its armies', async (): Promise<void> => {
       const leader = (
         advance: typeof Wheel,
         raised: number,
@@ -1902,13 +1906,14 @@ describe("the person's proposals", (): void => {
           'computer: advances': ['Wheel', 'Wheel, Gunpowder'],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: patience spent': [0, 1],
+          'computer to person: attitude': [65, 49],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [
           'advance:learned computer Gunpowder',
           'advance:learned person Wheel',
         ],
-        feelings: [],
+        feelings: ['computer to person: 65 to 49, for exchange-knowledge'],
         draws: 1,
         offered: [],
       });

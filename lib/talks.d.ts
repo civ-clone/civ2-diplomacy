@@ -134,12 +134,16 @@ export interface Outcome {
 }
 /** What answering `action` brings, if anything (`Outcome`). */
 export declare const outcomeOf: (action: object) => Outcome;
+/** Notes that `demand` is met: a deal agreed in its place counts, though nobody accepts the demand itself. */
+export declare const meet: (demand: object) => void;
 /**
  * The second advance the computer player demands once `demand`, its first, is given (`diplo_meet_demand_tech`,
  *  `diplomacy.cpp:3034-3053`): the next best it had in mind as it made the first, if it is aggressive with its units near
- *  the person's cities. `null` when the first is enough, or `demand` is itself the second.
+ *  the person's cities. `null` when the first is enough, or `demand` is itself the second, or it knows that one by now, as
+ *  when a deal gave it both.
  */
 export declare const overABarrel: (
+  dependencies: Dependencies,
   meeting: Meeting,
   demand: object
 ) => Advance | null;

@@ -8,6 +8,7 @@ import {
   agendaItemOf,
   askedFor,
   firstDemand,
+  meet,
   overABarrel,
   begin,
   reputationWar,
@@ -595,13 +596,16 @@ export const resolvedRules = (
         );
       }
     },
-    // Helped, it asks for no war the person is in already: the original's audience after the call finds its target
-    //  afresh, among those the person isn't at war with (`diplo_stance_other_civs`, civ-clone/web-renderer#2206).
-    helped = (meeting: Meeting) => {
+    // It asks for no war the person is in already: the original finds its target afresh once the talks move on, among
+    //  those the person isn't at war with (`diplo_stance_other_civs`, civ-clone/web-renderer#2206).
+    retarget = (meeting: Meeting) => {
       const { computer, person } = meeting.sides;
 
-      answered(dependencies, computer, person);
       meeting.warTarget = evaluate(dependencies, computer, person).warTarget;
+    },
+    helped = (meeting: Meeting) => {
+      answered(dependencies, meeting.sides.computer, meeting.sides.person);
+      retarget(meeting);
     },
     refuseHelp = (meeting: Meeting) => {
       const { computer, person } = meeting.sides;
@@ -749,6 +753,11 @@ export const resolvedRules = (
           }
 
           setFlag(dependencies, computer, against, AGGRESSOR | AGGRESSOR_LONG);
+
+          // Asked for once (`:1570`, `:1803`), then found afresh as the treaty is made (`diplo_eval_ai_stance`).
+          if (!(asked instanceof JoinWar)) {
+            retarget(meeting);
+          }
         }
       }
     ),
@@ -793,6 +802,13 @@ export const resolvedRules = (
 
         if (proposal instanceof ExchangeKnowledge && outcome.takes) {
           meeting.aggressive = false;
+          // As much warmer as for one it offers itself (`:1040`).
+          attitude(dependencies).adjust(
+            computer,
+            person,
+            -(outcome.attitude ?? 0),
+            'exchange-knowledge'
+          );
 
           return;
         }
@@ -897,7 +913,9 @@ export const resolvedRules = (
 
             if (yes) {
               // Over a barrel (`:3034-3053`): it counts itself paid once it has nothing more to demand.
-              if (overABarrel(meeting, proposal) === null) {
+              meet(proposal);
+
+              if (overABarrel(dependencies, meeting, proposal) === null) {
                 paid(meeting);
                 renew(meeting);
 
