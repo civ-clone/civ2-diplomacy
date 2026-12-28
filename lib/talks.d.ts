@@ -125,6 +125,7 @@ export interface Outcome {
   says?: string | null;
   gives?: (Advance | Gold)[];
   takes?: Advance | null;
+  second?: Advance | null;
   attitude?: number;
   ceasefire?: boolean;
   withdraws?: boolean;
@@ -133,6 +134,17 @@ export interface Outcome {
 }
 /** What answering `action` brings, if anything (`Outcome`). */
 export declare const outcomeOf: (action: object) => Outcome;
+/**
+ * The second advance the computer player demands once `demand`, its first, is given (`diplo_meet_demand_tech`,
+ *  `diplomacy.cpp:3034-3053`): the next best it had in mind as it made the first, if it is aggressive with its units near
+ *  the person's cities. `null` when the first is enough, or `demand` is itself the second.
+ */
+export declare const overABarrel: (
+  meeting: Meeting,
+  demand: object
+) => Advance | null;
+/** Whether `demand`, for an advance the computer player's agenda brought up, is the first of the talks. */
+export declare const firstDemand: (demand: object) => boolean;
 /**
  * A computer player's payment to its ally for joining its war on `enemy` (`diplo_ally_demand_help`, `:1300-1320`): the
  *  threat `enemy` poses where it has cities, in 50s, up to what it has.

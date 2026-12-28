@@ -7,6 +7,8 @@ import {
   Talks,
   agendaItemOf,
   askedFor,
+  firstDemand,
+  overABarrel,
   begin,
   reputationWar,
   helpBonus,
@@ -98,7 +100,11 @@ import Step from '@civ-clone/core-diplomacy/Rules/Negotiation/Step';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Terminated from '@civ-clone/core-diplomacy/Rules/Negotiation/Terminated';
 import Unit from '@civ-clone/core-unit/Unit';
-import { EIFFEL_TOWER_PATIENCE, PACIFYING_ATTITUDE } from '../evaluate';
+import {
+  EIFFEL_TOWER_PATIENCE,
+  PACIFYING_ATTITUDE,
+  evaluate,
+} from '../evaluate';
 import Description from '@civ-clone/core-rule/Description';
 import { diplomaticWonders, pacifies } from '../wonders';
 import { Writing } from '@civ-clone/civ2-science/Advances';
@@ -589,6 +595,14 @@ export const resolvedRules = (
         );
       }
     },
+    // Helped, it asks for no war the person is in already: the original's audience after the call finds its target
+    //  afresh, among those the person isn't at war with (`diplo_stance_other_civs`, civ-clone/web-renderer#2206).
+    helped = (meeting: Meeting) => {
+      const { computer, person } = meeting.sides;
+
+      answered(dependencies, computer, person);
+      meeting.warTarget = evaluate(dependencies, computer, person).warTarget;
+    },
     refuseHelp = (meeting: Meeting) => {
       const { computer, person } = meeting.sides;
 
@@ -814,7 +828,7 @@ export const resolvedRules = (
         switch (item(proposal)) {
           case AGENDA.callForHelp: {
             if (yes) {
-              answered(dependencies, computer, person);
+              helped(meeting);
             }
 
             return;
@@ -882,23 +896,8 @@ export const resolvedRules = (
             meeting.tribute = 999;
 
             if (yes) {
-              // Over a barrel (`:3060-3080`): with its units near the person's cities and aggressive, it demands a
-              //  second advance before it counts itself paid; with none left to demand, or this the second, it is.
-              const demanded = proposal
-                  .negotiation()
-                  .interactions()
-                  .filter(
-                    (action: IAction) =>
-                      action instanceof Accept &&
-                      item(action.proposal()) === AGENDA.tech
-                  ).length,
-                another =
-                  meeting.evaluation.unitsNearCities &&
-                  meeting.aggressive &&
-                  demanded < 2 &&
-                  survey(dependencies, computer, person).best !== null;
-
-              if (!another) {
+              // Over a barrel (`:3034-3053`): it counts itself paid once it has nothing more to demand.
+              if (overABarrel(meeting, proposal) === null) {
                 paid(meeting);
                 renew(meeting);
 
@@ -910,7 +909,8 @@ export const resolvedRules = (
               return;
             }
 
-            if (alliance) {
+            // The first refused only: the second costs an ally nothing more.
+            if (alliance && firstDemand(proposal)) {
               spend(meeting, 1);
             }
 
@@ -928,10 +928,8 @@ export const resolvedRules = (
         item(proposal) === AGENDA.callForHelp &&
         resolution.by() === meeting.sides.person,
       (resolution, proposal, meeting) => {
-        const { computer, person } = meeting.sides;
-
         if (resolution instanceof Accept) {
-          answered(dependencies, computer, person);
+          helped(meeting);
 
           return;
         }
@@ -1046,7 +1044,7 @@ export const attitudeRules = (
           : -Math.trunc((valueOf(meeting, tribute) * 3) / 2);
       }
     ),
-    // A tech demand refused by an ally: its reputation + 2 colder (`:3108`).
+    // The first advance demanded refused by an ally: its reputation + 2 colder (`:3064-3069`); the second, nothing.
     rule(
       Declined,
       'tech-refused',
@@ -1055,6 +1053,7 @@ export const attitudeRules = (
         'computer',
         (proposal, meeting) =>
           agendaItemOf(proposal) === AGENDA.tech &&
+          firstDemand(proposal) &&
           allied(dependencies, meeting.sides.computer, meeting.sides.person)
       ),
       (proposal, meeting) =>
