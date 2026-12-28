@@ -3,11 +3,13 @@ import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Dependencies from './Dependencies';
 import Engine from '@civ-clone/core-engine/Engine';
 import Player from '@civ-clone/core-player/Player';
+import conductsDiplomacy from './conductsDiplomacy';
 
 /**
  * `computer` asks for an audience with `person` (a ceasefire's end, a demand to withdraw, a call for help): marked in
  *  the treaty flags, so a save keeps it until the audience opens (`AUDIENCE_DUE`, cleared by `begin`), and told to
- *  the hosts (`civ2-diplomacy:audience-due`). Without an engine, only marked.
+ *  the hosts (`civ2-diplomacy:audience-due`). Without an engine, only marked. Nothing is asked of a player it doesn't
+ *  deal with (`conductsDiplomacy`).
  */
 export const askAudience = (
   dependencies: Dependencies,
@@ -15,6 +17,10 @@ export const askAudience = (
   person: Player,
   engine: Pick<Engine, 'emit'> | null
 ): void => {
+  if (!conductsDiplomacy(dependencies, computer, person)) {
+    return;
+  }
+
   setFlag(dependencies, computer, person, AUDIENCE_DUE);
   engine?.emit('civ2-diplomacy:audience-due', computer, person);
 };

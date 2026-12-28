@@ -1,0 +1,19 @@
+import Player from '@civ-clone/core-player/Player';
+import Rule from '@civ-clone/core-rule/Rule';
+
+/**
+ * Whether two players deal with each other as this package's rules have it. They do unless a rule answers `false`
+ *  (`conductsDiplomacy`): none of the original's rules do. It is for an add-on with players of its own kind, whose war
+ *  and peace it sees to itself.
+ *
+ * Two who don't are only ever in contact: they hold no talks, ask for no audience, make no alliance or war as their
+ *  units meet, count no border incidents, and neither mean to break a treaty nor lose contact as time passes. What a
+ *  player does to the other still counts: an attack, a city taken or a war declared breaks their treaty, and costs what
+ *  it costs with anyone.
+ */
+export class ConductsDiplomacy extends Rule<
+  [player: Player, other: Player],
+  boolean
+> {}
+
+export default ConductsDiplomacy;

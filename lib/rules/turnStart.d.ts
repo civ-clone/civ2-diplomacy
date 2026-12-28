@@ -150,7 +150,7 @@ export declare const civsMeetAlliance: (
  *  the other, or the other owns the Great Wall or the United Nations, or is a Republic or a Democracy that didn't
  *  start a war with it, they swap advances and make peace, or, at peace, see to their alliance; otherwise, at first
  *  contact or not at war, war: a person allied with either is called to help (`diplo_ally_demand_help`), and a vendetta
- *  becomes the aggressor's mark.
+ *  becomes the aggressor's mark. Two that don't deal with each other (`conductsDiplomacy`) make contact, and no more.
  */
 export declare const civsMeet: (
   dependencies: Dependencies,

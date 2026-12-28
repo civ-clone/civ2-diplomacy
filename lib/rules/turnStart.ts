@@ -76,6 +76,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import EiffelTower from '@civ-clone/base-wonder-eiffeltower/EiffelTower';
 import Engine from '@civ-clone/core-engine/Engine';
 import { askAudience } from '../audiences';
+import conductsDiplomacy from '../conductsDiplomacy';
 import High from '@civ-clone/core-rule/Priorities/High';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
@@ -119,6 +120,12 @@ const othersOf = (dependencies: Dependencies, player: Player): Player[] =>
   dependencies.playerRegistry
     .entries()
     .filter((other: Player) => other !== player && !barbarian(other));
+
+/** Those of them `player` deals with (`conductsDiplomacy`): everyone, but for an add-on's say. */
+const dealtWith = (dependencies: Dependencies, player: Player): Player[] =>
+  othersOf(dependencies, player).filter((other: Player) =>
+    conductsDiplomacy(dependencies, player, other)
+  );
 
 // The border incidents counted at the start of a computer player's turn, for its attitude drift: the weight toward
 //  each person, kept for the turn (`diplo_count_border_intruders`, `diplo_review_border_incident`).
@@ -334,7 +341,7 @@ export const countIncidents = (
 
   // Every person it is in contact with is reviewed (`civ.cpp:7202-7205`); the count marks and warns their units even
   //  at war (not an ally's: `borderIntruders`), and is then set aside (`diplo_review_border_incident`, `:6430-6432`).
-  const reviewed = othersOf(dependencies, computer).filter(
+  const reviewed = dealtWith(dependencies, computer).filter(
     (person: Player) =>
       human(dependencies, person) && inContact(dependencies, computer, person)
   );
@@ -624,7 +631,7 @@ export const driftAttitude = (
   computer: Player,
   fromZero: boolean
 ): void =>
-  othersOf(dependencies, computer)
+  dealtWith(dependencies, computer)
     .filter(
       (person: Player) =>
         human(dependencies, person) && inContact(dependencies, computer, person)
@@ -662,7 +669,7 @@ export const breakTreaties = (
   engine: Engine,
   openly: boolean
 ): void =>
-  othersOf(dependencies, computer)
+  dealtWith(dependencies, computer)
     .filter((other: Player) =>
       hasFlag(dependencies, computer, other, HOSTILE_INTENT)
     )
@@ -1022,8 +1029,9 @@ export const civsMeetAlliance = (
     target: Player | null = null,
     targetLeader = false;
 
-  for (const third of othersOf(dependencies, player).filter(
-    (p) => p !== other
+  // Nor a player either doesn't deal with: no alliance is made against one.
+  for (const third of dealtWith(dependencies, player).filter(
+    (p) => p !== other && conductsDiplomacy(dependencies, other, p)
   )) {
     if (
       allied(dependencies, player, third) ||
@@ -1121,7 +1129,7 @@ export const civsMeetAlliance = (
  *  the other, or the other owns the Great Wall or the United Nations, or is a Republic or a Democracy that didn't
  *  start a war with it, they swap advances and make peace, or, at peace, see to their alliance; otherwise, at first
  *  contact or not at war, war: a person allied with either is called to help (`diplo_ally_demand_help`), and a vendetta
- *  becomes the aggressor's mark.
+ *  becomes the aggressor's mark. Two that don't deal with each other (`conductsDiplomacy`) make contact, and no more.
  */
 export const civsMeet = (
   dependencies: Dependencies,
@@ -1140,6 +1148,10 @@ export const civsMeet = (
       dependencies.ruleRegistry,
       dependencies.turn
     );
+  }
+
+  if (!conductsDiplomacy(dependencies, player, other)) {
+    return;
   }
 
   setBoth(dependencies, player, other, RECENT_CONTACT);
@@ -1310,7 +1322,7 @@ export const turnStartRules = (
       `${prefix}:player/turn-start/ceasefire-expiry`,
       computer,
       new Effect((player: Player): void =>
-        othersOf(dependencies, player)
+        dealtWith(dependencies, player)
           .filter(
             (person: Player) =>
               human(dependencies, person) &&
@@ -1348,7 +1360,7 @@ export const turnStartRules = (
       `${prefix}:player/turn-start/computer-pairs`,
       computer,
       new Effect((player: Player): void =>
-        othersOf(dependencies, player)
+        dealtWith(dependencies, player)
           .filter((other: Player) => !human(dependencies, other))
           .forEach((other: Player) => {
             clearFlag(dependencies, player, other, TRIBUTE);
@@ -1444,7 +1456,7 @@ export const turnStartRules = (
           bad = gangsUp(reputation(dependencies).get(player), wars),
           difficulty = level(dependencies);
 
-        othersOf(dependencies, player)
+        dealtWith(dependencies, player)
           .filter(
             (other: Player) =>
               !human(dependencies, other) &&
