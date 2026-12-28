@@ -94,6 +94,7 @@ import {
   Tactics,
 } from '@civ-clone/civ2-science/Advances';
 import { advances } from '@civ-clone/civ2-science/data/advances';
+import conductsDiplomacy from './conductsDiplomacy';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import OfferCeasefire from '@civ-clone/library-diplomacy/Proposals/OfferCeasefire';
 import OfferPeace from '@civ-clone/library-diplomacy/Proposals/OfferPeace';
@@ -243,7 +244,10 @@ export const sidesOf = (
     firstHuman = human(dependencies, first),
     secondHuman = human(dependencies, second);
 
-  if (firstHuman === secondHuman) {
+  if (
+    firstHuman === secondHuman ||
+    !conductsDiplomacy(dependencies, first, second)
+  ) {
     return null;
   }
 

@@ -14,6 +14,7 @@ import PlayerRegistry from '@civ-clone/core-player/PlayerRegistry';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
 import { attitude } from './relations';
+import conductsDiplomacy from './conductsDiplomacy';
 import { declareWarQuietly } from './effects';
 import { recordContact } from '@civ-clone/base-diplomacy/lib/lastContact';
 
@@ -55,7 +56,8 @@ export const alliesJoinWar = (
         allied(dependencies, victim, ally) &&
         !allied(dependencies, ally, attacker) &&
         !atWar(dependencies, ally, attacker) &&
-        inContact(dependencies, ally, attacker)
+        inContact(dependencies, ally, attacker) &&
+        conductsDiplomacy(dependencies, ally, attacker)
     )
     .map((ally: Player) => {
       if (personAttacks) {

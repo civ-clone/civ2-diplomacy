@@ -35,6 +35,11 @@ A meeting between a computer player and a person, whoever opens it (`Negotiation
 
 Two computer players don't talk: they meet when their units do (`Rules/civsMeet`, `diplo_civs_meet`): advances swapped and peace, an alliance against a third, or war, with a person allied to either called to help.
 
+An add-on with players of its own kind can keep a pair out of all this with a `ConductsDiplomacy` rule that answers
+`false` for them (`Rules/ConductsDiplomacy`): they are only ever in contact, and hold no talks, meetings, border incidents
+or audiences. What one does to the other, an attack or a war declared, still breaks their treaty and still costs what it
+costs with anyone.
+
 ## What the talks agree (`lib/proposals`, `lib/rules/terms`)
 
 Every proposal puts a `core-deal` `Deal`, made in `lib/proposals`: a treaty is a term each way, a tribute, a gift or a
