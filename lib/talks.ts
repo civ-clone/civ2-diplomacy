@@ -427,6 +427,8 @@ export interface Outcome {
   gives?: (Advance | Gold)[];
   // What it takes in an exchange (the person's advance).
   takes?: Advance | null;
+  // The advance it demands next if this one is given (`offer_tech_2nd`), `null` for none: only on its first demand.
+  second?: Advance | null;
   // The value of the exchange in attitude.
   attitude?: number;
   // A ceasefire granted with tribute paid (`diplo_answer_demand`, `:2072-2077`).
@@ -444,6 +446,40 @@ const outcomes = new WeakMap<object, Outcome>();
 /** What answering `action` brings, if anything (`Outcome`). */
 export const outcomeOf = (action: object): Outcome =>
   outcomes.get(action) ?? {};
+
+// The demands for an advance the person has met, by giving it or with a deal in its place.
+const met = new WeakSet<object>();
+
+/** Notes that `demand` is met: a deal agreed in its place counts, though nobody accepts the demand itself. */
+export const meet = (demand: object): void => {
+  met.add(demand);
+};
+
+/**
+ * The second advance the computer player demands once `demand`, its first, is given (`diplo_meet_demand_tech`,
+ *  `diplomacy.cpp:3034-3053`): the next best it had in mind as it made the first, if it is aggressive with its units near
+ *  the person's cities. `null` when the first is enough, or `demand` is itself the second, or it knows that one by now, as
+ *  when a deal gave it both.
+ */
+export const overABarrel = (
+  dependencies: Dependencies,
+  meeting: Meeting,
+  demand: object
+): Advance | null => {
+  const second = outcomeOf(demand).second ?? null;
+
+  return second !== null &&
+    meeting.evaluation.unitsNearCities &&
+    meeting.aggressive &&
+    !meeting.paid &&
+    !knows(dependencies, meeting.sides.computer, second.sourceClass())
+    ? second
+    : null;
+};
+
+/** Whether `demand`, for an advance the computer player's agenda brought up, is the first of the talks. */
+export const firstDemand = (demand: object): boolean =>
+  outcomeOf(demand).second !== undefined;
 
 const withOutcome = <T extends object>(action: T, outcome: Outcome): T => {
   outcomes.set(action, outcome);
@@ -908,39 +944,37 @@ export const talks = ({ dependencies, random }: TalksRules) => {
 
       if (item === AGENDA.tech) {
         const found = survey(dependencies, computer, person),
-          demandedOne = actions(negotiation).some(
-            (action) =>
+          demands = actions(negotiation).filter(
+            (action): action is DemandTribute =>
               action instanceof DemandTribute &&
               action.by() === computer &&
               agendaItems.get(action) === AGENDA.tech
-          ),
-          // Over a barrel: its units near the person's cities and aggressive, it demands the second advance too.
-          again =
-            demandedOne &&
-            actions(negotiation).filter(
-              (action) =>
-                action instanceof DemandTribute &&
-                action.by() === computer &&
-                agendaItems.get(action) === AGENDA.tech
-            ).length === 1 &&
-            actions(negotiation).some(
-              (action) =>
-                action instanceof Accept &&
-                agendaItems.get(action.proposal()) === AGENDA.tech
-            ) &&
-            evaluation.unitsNearCities &&
-            meeting.aggressive &&
-            !meeting.paid;
+          );
 
-        if (
-          (!demandedOne || again) &&
+        // Over a barrel (`:3034-3053`): the first given, it demands the second it had in mind too.
+        if (demands.length > 0) {
+          const next = overABarrel(
+            dependencies,
+            meeting,
+            demands[demands.length - 1]
+          );
+
+          if (next !== null) {
+            return tag(put.tribute(next, computer, negotiation), item);
+          }
+        } else if (
           (evaluation.requestMode !== 0 ||
             propose(meeting) ||
             (alliance && attitudeLevel(meeting.live.value) > 3)) &&
           found.best !== null &&
-          (meeting.tribute !== 999 || again)
+          meeting.tribute !== 999
         ) {
-          return tag(put.tribute(found.best, computer, negotiation), item);
+          return tag(
+            withOutcome(put.tribute(found.best, computer, negotiation), {
+              second: found.second,
+            }),
+            item
+          );
         }
       }
 
@@ -1540,11 +1574,12 @@ export const talks = ({ dependencies, random }: TalksRules) => {
             action instanceof Accept &&
             asks.get(action.proposal())?.proposal === proposal
         ),
-      // Whether an earlier ask for this proposal was refused.
-      refusedSoFar = (): boolean =>
+      // Whether a sweetener asked for this proposal was refused: the call to war isn't one.
+      sweetenerRefused = (): boolean =>
         actions(negotiation).some(
           (action) =>
             action instanceof Decline &&
+            !(action.proposal() instanceof JoinWar) &&
             asks.get(action.proposal())?.proposal === proposal
         ),
       // Gold, unless a secret advance was given already (`!paid`, `:1563`, `:1773`).
@@ -1759,7 +1794,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           }
 
           // The flags as they stand after any refused sweetener (`:1806`).
-          const standing = refusedSoFar() ? flags & 8 : flags;
+          const standing = sweetenerRefused() ? flags & 8 : flags;
 
           if ((standing & 6) !== 0 || personRank === 7 || effective > 3) {
             const paid = actions(negotiation).some(
@@ -2241,7 +2276,13 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       }
     }
 
-    for (let index = made.length; index < answer.asks.length; index++) {
+    // On from the last ask made: one before it may have been passed over (no gold is asked once an advance is paid), so
+    //  how many were made doesn't say which comes next (civ-clone/web-renderer#2206).
+    for (
+      let index = lastAsk === undefined ? 0 : asks.get(lastAsk)!.index + 1;
+      index < answer.asks.length;
+      index++
+    ) {
       const ask = answer.asks[index]();
 
       if (ask !== null) {
@@ -2551,19 +2592,10 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           AGENDA.callForHelp
         );
       }
-    }
 
-    if (
-      action instanceof Decline &&
-      action.by() === person &&
-      action.proposal() instanceof Gift &&
-      agendaItems.get(action.proposal()) === AGENDA.callForHelp &&
-      meeting.helpRefusal === 'cancel'
-    ) {
-      return tag(
-        say(computer, DIALOGUE.helpRefused, negotiation),
-        AGENDA.callForHelp
-      );
+      // Colder or no longer allied, never both: refused, the call ends the talks, as it is a meeting of its own in the
+      //  original (`diplo_session_reset`, `:1305`), and its other business waits for the next (#2206).
+      return end();
     }
 
     if (
@@ -2618,19 +2650,26 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       }
     }
 
-    // An exchange accepted is offered again, as the original's loop does.
+    // An exchange accepted is offered again, as the original's loop does, and an advance given may not be enough
+    //  (`overABarrel`): nor may a deal that met the demand, after which the person's last word is that they've heard it
+    //  was agreed.
     const lastItem = agendaCursor(negotiation, computer),
       repeat =
-        lastItem === AGENDA.exchange + 1 &&
-        action instanceof Accept &&
-        agendaItems.get(action.proposal()) === AGENDA.exchange &&
-        action.proposal() instanceof ExchangeKnowledge;
+        lastItem > 0 &&
+        ((action instanceof Accept &&
+          agendaItems.get(action.proposal()) === lastItem - 1 &&
+          ((lastItem - 1 === AGENDA.exchange &&
+            action.proposal() instanceof ExchangeKnowledge) ||
+            lastItem - 1 === AGENDA.tech)) ||
+          (action instanceof Acknowledge &&
+            lastItem - 1 === AGENDA.tech &&
+            met.has(lastSaid(negotiation, computer)!)));
 
     if (repeat || lastItem < AGENDA.done) {
       const next = agendaFrom(
         negotiation,
         meeting,
-        repeat ? AGENDA.exchange : lastItem
+        repeat ? lastItem - 1 : lastItem
       );
 
       if (next !== null) {
@@ -2654,6 +2693,15 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           : cursor,
       0
     );
+
+  // The last thing the computer player said that was on its agenda.
+  const lastSaid = (
+    negotiation: Negotiation,
+    computer: Player
+  ): IAction | undefined =>
+    actions(negotiation)
+      .filter((action) => action.by() === computer && agendaItems.has(action))
+      .pop();
 
   /** The person's possible steps: answers to the computer player, or the menu. */
   const personSteps = (negotiation: Negotiation): IAction[] => {

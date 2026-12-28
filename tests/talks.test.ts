@@ -948,7 +948,8 @@ describe('talks', (): void => {
   });
 
   it('cancels the alliance when a call for help is refused at attitude 51 or more, read before the refusal (`:1336-1341`)', async (): Promise<void> => {
-    const setUp = meet({}, {}, 'alliance', 60, { third: {} }),
+    // An ally's attitude counts 25 warmer in the talks: 51.
+    const setUp = meet({}, {}, 'alliance', 76, { third: {} }),
       enemy = setUp.players[2],
       negotiation = new Negotiation(setUp.ai, setUp.human, setUp.ruleRegistry);
 

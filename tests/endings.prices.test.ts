@@ -335,13 +335,12 @@ describe('the prices the computer player asks before it agrees', (): void => {
       person: { advances: [Writing], gold: 1000 },
     };
 
-    // civ-clone/web-renderer#2206 (2). No gold is asked after the advance.
-    it('an advance, then a war, asked twice: all paid, as it is today', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (2).
+    it('an advance, then a war: both paid, with no gold asked and the war asked for once', async (): Promise<void> => {
       expect(
         await hold(commonEnemy(paying), 'person', [
           'Decline',
           'ProposeAlliance',
-          'Accept',
           'Accept',
           'Accept',
           'Terminate',
@@ -359,8 +358,6 @@ describe('the prices the computer player asks before it agrees', (): void => {
           'person: Accept (of Decline, Accept)',
           'computer: JoinWar third',
           'person: Accept (of Decline, Accept)',
-          'computer: JoinWar third',
-          'person: Accept (of Decline, Accept)',
           'computer: Accept',
           'person: Terminate',
         ],
@@ -370,7 +367,7 @@ describe('the prices the computer player asks before it agrees', (): void => {
           'person and computer: last contact': [80, 100],
           'person and third: declarations': [
             'none',
-            'Vendetta by third, War by person, War by person',
+            'Vendetta by third, War by person',
           ],
           'person and third: last contact': [80, 100],
           'computer and third: declarations': ['none', 'War by computer'],
@@ -380,8 +377,8 @@ describe('the prices the computer player asks before it agrees', (): void => {
             'EVER_MET',
             'AGGRESSOR, AGGRESSOR_LONG, WAR_THIS_TURN, EVER_MET',
           ],
-          'computer to person: attitude': [61, 18],
-          'computer to person: credit': [0, 2],
+          'computer to person: attitude': [61, 23],
+          'computer to person: credit': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to third: flags': [
             'EVER_MET',
@@ -393,13 +390,11 @@ describe('the prices the computer player asks before it agrees', (): void => {
         events: [
           'advance:learned computer Writing',
           'civ2-diplomacy:war-declared person third',
-          'civ2-diplomacy:war-declared person third',
         ],
         feelings: [
           'computer to person: 61 to 53, for tribute',
           'computer to person: 53 to 48, for war-for',
-          'computer to person: 48 to 43, for war-for',
-          'computer to person: 43 to 18, for alliance',
+          'computer to person: 48 to 23, for alliance',
         ],
         draws: 1,
         offered: [],
@@ -1150,8 +1145,8 @@ describe('the prices the computer player asks before it agrees', (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (4). The refusal counts the call to war itself.
-    it('a war on an enemy too strong for it, refused by a weaker player: peace all the same, as it is today', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (4).
+    it('a war on an enemy too strong for it, refused by a weaker player: no peace, for 1 more of its patience, and the talks end', async (): Promise<void> => {
       expect(
         await hold(
           enemy({
@@ -1162,7 +1157,7 @@ describe('the prices the computer player asks before it agrees', (): void => {
             },
           }),
           'person',
-          ['Decline', 'OfferPeace', 'Decline', 'Terminate']
+          ['Decline', 'OfferPeace', 'Decline']
         )
       ).eql({
         steps: [
@@ -1175,21 +1170,14 @@ describe('the prices the computer player asks before it agrees', (): void => {
           'person: OfferPeace',
           'computer: JoinWar third',
           'person: Decline (of Decline, Accept)',
-          'computer: Accept',
-          'person: Terminate',
+          'computer: Decline',
+          'computer: Terminate',
         ],
         changes: {
-          'person and computer: declarations': ['none', 'Peace'],
-          'person and computer: last contact': [80, 100],
-          'person to computer: flags': [
-            'EVER_MET',
-            'CHANGED_THIS_TURN, MET_THIS_TURN, EVER_MET',
-          ],
+          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: attitude': [40, 45],
-          'computer to person: flags': [
-            'EVER_MET',
-            'CHANGED_THIS_TURN, MET_THIS_TURN, EVER_MET',
-          ],
+          'computer to person: patience spent': [0, 3],
+          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
         feelings: ['computer to person: 40 to 45, for join-war'],
@@ -1198,8 +1186,8 @@ describe('the prices the computer player asks before it agrees', (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (4). The refusal counts the call to war itself.
-    it("a war on the person's own ally, refused by a weaker player: peace all the same, as it is today", async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (4).
+    it("a war on the person's own ally, refused by a weaker player: no peace, for 1 more of its patience, and the talks end", async (): Promise<void> => {
       expect(
         await hold(
           enemy({
@@ -1207,7 +1195,7 @@ describe('the prices the computer player asks before it agrees', (): void => {
             treaties: { 'person third': 'alliance' },
           }),
           'person',
-          ['Decline', 'OfferPeace', 'Decline', 'Terminate']
+          ['Decline', 'OfferPeace', 'Decline']
         )
       ).eql({
         steps: [
@@ -1220,27 +1208,58 @@ describe('the prices the computer player asks before it agrees', (): void => {
           'person: OfferPeace',
           'computer: JoinWar third',
           'person: Decline (of Decline, Accept)',
-          'computer: Accept',
-          'person: Terminate',
+          'computer: Decline',
+          'computer: Terminate',
         ],
         changes: {
-          'person and computer: declarations': ['none', 'Peace'],
-          'person and computer: last contact': [80, 100],
-          'person to computer: flags': [
-            'EVER_MET',
-            'CHANGED_THIS_TURN, MET_THIS_TURN, EVER_MET',
-          ],
+          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: attitude': [40, 45],
-          'computer to person: flags': [
-            'EVER_MET',
-            'CHANGED_THIS_TURN, MET_THIS_TURN, EVER_MET',
-          ],
+          'computer to person: patience spent': [0, 3],
+          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: [],
         feelings: ['computer to person: 40 to 45, for join-war'],
         draws: 1,
         offered: [],
       });
+    });
+
+    // It asks the person to a war once: agreed to for the peace, it isn't asked again for an alliance (`:1570`, `:1803`).
+    it('a war agreed to for peace, then an alliance: the war is not asked for again', async (): Promise<void> => {
+      const { steps, events } = await hold(
+        enemy({ computer: { rank: 1 }, level: 0 }),
+        'person',
+        ['Decline', 'OfferPeace', 'Accept', 'ProposeAlliance', 'Terminate']
+      );
+
+      expect(steps.slice(6)).eql([
+        'person: OfferPeace',
+        'computer: JoinWar third',
+        'person: Accept (of Decline, Accept)',
+        'computer: Accept',
+        'person: ProposeAlliance',
+        'computer: Accept',
+        'person: Terminate',
+      ]);
+      expect(events).eql(['civ2-diplomacy:war-declared person third']);
+    });
+
+    it('a war refused for peace, then an alliance: the war is asked for again', async (): Promise<void> => {
+      const { steps, events } = await hold(
+        enemy({ computer: { rank: 1 }, level: 0 }),
+        'person',
+        ['Decline', 'OfferPeace', 'Decline', 'ProposeAlliance']
+      );
+
+      expect(steps.slice(6)).eql([
+        'person: OfferPeace',
+        'computer: JoinWar third',
+        'person: Decline (of Decline, Accept)',
+        'computer: Accept',
+        'person: ProposeAlliance',
+        'computer: JoinWar third',
+      ]);
+      expect(events).eql([]);
     });
 
     const everyPrice = () =>
@@ -1250,14 +1269,13 @@ describe('the prices the computer player asks before it agrees', (): void => {
         person: { advances: [Writing], gold: 1000 },
       });
 
-    // civ-clone/web-renderer#2206 (2). No gold is asked after the advance.
-    it('an advance, then a war, asked twice: all paid, as it is today', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (2).
+    it('an advance, then a war: both paid, with no gold asked and the war asked for once', async (): Promise<void> => {
       expect(
         await hold(everyPrice(), 'person', [
           'Decline',
           'Decline',
           'OfferPeace',
-          'Accept',
           'Accept',
           'Accept',
           'Terminate',
@@ -1277,8 +1295,6 @@ describe('the prices the computer player asks before it agrees', (): void => {
           'person: Accept (of Decline, Accept)',
           'computer: JoinWar third',
           'person: Accept (of Decline, Accept)',
-          'computer: JoinWar third',
-          'person: Accept (of Decline, Accept)',
           'computer: Accept',
           'person: Terminate',
         ],
@@ -1288,7 +1304,7 @@ describe('the prices the computer player asks before it agrees', (): void => {
           'person and computer: last contact': [80, 100],
           'person and third: declarations': [
             'none',
-            'Vendetta by third, War by person, War by person',
+            'Vendetta by third, War by person',
           ],
           'person and third: last contact': [80, 100],
           'person to computer: flags': [
@@ -1299,8 +1315,8 @@ describe('the prices the computer player asks before it agrees', (): void => {
             'EVER_MET',
             'AGGRESSOR, AGGRESSOR_LONG, WAR_THIS_TURN, EVER_MET',
           ],
-          'computer to person: attitude': [40, 27],
-          'computer to person: credit': [0, 2],
+          'computer to person: attitude': [40, 32],
+          'computer to person: credit': [0, 1],
           'computer to person: flags': [
             'EVER_MET',
             'CHANGED_THIS_TURN, MET_THIS_TURN, EVER_MET',
@@ -1314,13 +1330,11 @@ describe('the prices the computer player asks before it agrees', (): void => {
         events: [
           'advance:learned computer Writing',
           'civ2-diplomacy:war-declared person third',
-          'civ2-diplomacy:war-declared person third',
         ],
         feelings: [
           'computer to person: 40 to 45, for join-war',
           'computer to person: 45 to 37, for tribute',
           'computer to person: 37 to 32, for war-for',
-          'computer to person: 32 to 27, for war-for',
         ],
         draws: 1,
         offered: [],

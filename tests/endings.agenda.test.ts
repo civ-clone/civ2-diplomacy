@@ -39,19 +39,15 @@ describe("the computer player's business", (): void => {
           },
         });
 
-    // civ-clone/web-renderer#2206 (3). It asks for the same war again, the call answered or not.
-    it('answered: the person goes to war, and is asked for it again, as it is today', async (): Promise<void> => {
-      expect(
-        await hold(calling(), 'computer', ['Accept', 'Decline', 'Terminate'])
-      ).eql({
+    // civ-clone/web-renderer#2206 (3).
+    it('answered: the person goes to war, and is asked for it only once', async (): Promise<void> => {
+      expect(await hold(calling(), 'computer', ['Accept', 'Terminate'])).eql({
         steps: [
           'computer: Initiate',
           'person: Accept (of Accept, Decline)',
           'computer: says civ2.greeting.0',
           'computer: JoinWar third',
           'person: Accept (of Decline, Accept)',
-          'computer: JoinWar third',
-          'person: Decline (of Decline, Accept)',
           'computer: says civ2.welcome-ally',
           'person: Terminate',
         ],
@@ -68,7 +64,6 @@ describe("the computer player's business", (): void => {
             'AGGRESSOR, AGGRESSOR_LONG, WAR_THIS_TURN, EVER_MET',
           ],
           'computer to person: attitude': [40, 35],
-          'computer to person: patience spent': [0, 1],
           'computer to person: credit': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: call for help against': ['third', 'nobody'],
@@ -82,61 +77,14 @@ describe("the computer player's business", (): void => {
     });
 
     // civ-clone/web-renderer#2206 (3).
-    it('answered, and asked for again at once: the war is declared a second time, as it is today', async (): Promise<void> => {
-      expect(
-        await hold(calling(), 'computer', ['Accept', 'Accept', 'Terminate'])
-      ).eql({
-        steps: [
-          'computer: Initiate',
-          'person: Accept (of Accept, Decline)',
-          'computer: says civ2.greeting.0',
-          'computer: JoinWar third',
-          'person: Accept (of Decline, Accept)',
-          'computer: JoinWar third',
-          'person: Accept (of Decline, Accept)',
-          'computer: says civ2.welcome-ally',
-          'person: Terminate',
-        ],
-        changes: {
-          'person and computer: last contact': [80, 100],
-          'person and third: declarations': [
-            'none',
-            'Vendetta by third, War by person, War by person',
-          ],
-          'person and third: last contact': [80, 100],
-          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
-          'person to third: flags': [
-            'EVER_MET',
-            'AGGRESSOR, AGGRESSOR_LONG, WAR_THIS_TURN, EVER_MET',
-          ],
-          'computer to person: attitude': [40, 30],
-          'computer to person: credit': [0, 2],
-          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
-          'computer to person: call for help against': ['third', 'nobody'],
-          'third to person: flags': ['EVER_MET', 'WAR_THIS_TURN, EVER_MET'],
-        },
-        events: [
-          'civ2-diplomacy:war-declared person third',
-          'civ2-diplomacy:war-declared person third',
-        ],
-        feelings: [
-          'computer to person: 40 to 35, for war-for',
-          'computer to person: 35 to 30, for war-for',
-        ],
-        draws: 1,
-        offered: [],
-      });
-    });
-
-    // civ-clone/web-renderer#2206 (3). It asks for the same war again, the call answered or not.
-    it("answered against a player at peace with the person: the person's word is broken, it is 15 warmer, and it asks again, as it is today", async (): Promise<void> => {
+    it("answered against a player at peace with the person: the person's word is broken, and it is 15 warmer", async (): Promise<void> => {
       expect(
         await hold(
           calling({
             treaties: { 'computer third': 'war', 'person third': 'peace' },
           }),
           'computer',
-          ['Accept', 'Decline', 'Terminate']
+          ['Accept', 'Terminate']
         )
       ).eql({
         steps: [
@@ -145,8 +93,6 @@ describe("the computer player's business", (): void => {
           'computer: says civ2.greeting.0',
           'computer: JoinWar third',
           'person: Accept (of Decline, Accept)',
-          'computer: JoinWar third',
-          'person: Decline (of Decline, Accept)',
           'computer: says civ2.welcome-ally',
           'person: Terminate',
         ],
@@ -164,7 +110,6 @@ describe("the computer player's business", (): void => {
             'AGGRESSOR, AGGRESSOR_LONG, WAR_THIS_TURN, EVER_MET',
           ],
           'computer to person: attitude': [40, 25],
-          'computer to person: patience spent': [0, 1],
           'computer to person: credit': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: call for help against': ['third', 'nobody'],
@@ -183,88 +128,46 @@ describe("the computer player's business", (): void => {
     });
 
     // civ-clone/web-renderer#2206 (3).
-    it('refused by a person it was warm to, with nothing to pay: 100 colder, then asked again, and the alliance ends all the same, as it is today', async (): Promise<void> => {
-      expect(
-        await hold(calling({ feeling: 0 }), 'computer', ['Decline', 'Decline'])
-      ).eql({
+    it('refused by a person it was warm to, with nothing to pay: 100 colder, still allied, and the talks end', async (): Promise<void> => {
+      expect(await hold(calling({ feeling: 0 }), 'computer', ['Decline'])).eql({
         steps: [
           'computer: Initiate',
           'person: Accept (of Accept, Decline)',
           'computer: says civ2.greeting.0',
           'computer: JoinWar third',
           'person: Decline (of Decline, Accept)',
-          'computer: JoinWar third',
-          'person: Decline (of Decline, Accept)',
-          'computer: says civ2.ally-dismissed',
           'computer: Terminate',
         ],
         changes: {
-          'person and computer: declarations': ['Alliance, Peace', 'Peace'],
           'person and computer: last contact': [80, 100],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: attitude': [0, 100],
-          'computer to person: patience spent': [0, 2],
+          'computer to person: patience spent': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: call for help against': ['third', 'nobody'],
         },
-        events: [
-          'diplomacy:declaration-expired Alliance computer',
-          'player:declaration-expired computer Alliance computer',
-          'player:declaration-expired person Alliance computer',
-          'civ2-diplomacy:alliance-cancelled computer person',
-        ],
+        events: [],
         feelings: ['computer to person: 0 to 100, for help-refused'],
         draws: 1,
         offered: [],
       });
     });
 
-    // civ-clone/web-renderer#2206 (3).
-    it('refused, then agreed to when it asks again: 100 colder, at war and still allied, as it is today', async (): Promise<void> => {
-      expect(
-        await hold(calling({ feeling: 0 }), 'computer', [
-          'Decline',
-          'Accept',
-          'Terminate',
-        ])
-      ).eql({
-        steps: [
-          'computer: Initiate',
-          'person: Accept (of Accept, Decline)',
-          'computer: says civ2.greeting.0',
-          'computer: JoinWar third',
-          'person: Decline (of Decline, Accept)',
-          'computer: JoinWar third',
-          'person: Accept (of Decline, Accept)',
-          'computer: says civ2.welcome-ally',
-          'person: Terminate',
-        ],
-        changes: {
-          'person and computer: last contact': [80, 100],
-          'person and third: declarations': [
-            'none',
-            'Vendetta by third, War by person',
-          ],
-          'person and third: last contact': [80, 100],
-          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
-          'person to third: flags': [
-            'EVER_MET',
-            'AGGRESSOR, AGGRESSOR_LONG, WAR_THIS_TURN, EVER_MET',
-          ],
-          'computer to person: attitude': [0, 95],
-          'computer to person: credit': [0, 1],
-          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
-          'computer to person: call for help against': ['third', 'nobody'],
-          'third to person: flags': ['EVER_MET', 'WAR_THIS_TURN, EVER_MET'],
-        },
-        events: ['civ2-diplomacy:war-declared person third'],
-        feelings: [
-          'computer to person: 0 to 100, for help-refused',
-          'computer to person: 100 to 95, for war-for',
-        ],
-        draws: 1,
-        offered: [],
-      });
+    it('answered, with another war of its own under way: it asks for that one next', async (): Promise<void> => {
+      const { steps } = await hold(
+        calling({
+          callsForHelpAgainst: 'fourth',
+          others: { fourth: {} },
+          treaties: { 'computer third': 'war', 'computer fourth': 'war' },
+        }),
+        'computer',
+        ['Accept', 'Accept', 'Terminate']
+      );
+
+      expect(steps.filter((step) => step.includes('JoinWar'))).eql([
+        'computer: JoinWar fourth',
+        'computer: JoinWar third',
+      ]);
     });
 
     it('refused by a person it was cold to, with nothing to pay: the alliance ends at once', async (): Promise<void> => {
@@ -306,19 +209,15 @@ describe("the computer player's business", (): void => {
       );
     });
 
-    // civ-clone/web-renderer#2206 (3). It asks for the same war again, the call answered or not.
-    it('answered at once: no payment, and it asks again, as it is today', async (): Promise<void> => {
-      expect(
-        await hold(paying(), 'computer', ['Accept', 'Decline', 'Terminate'])
-      ).eql({
+    // civ-clone/web-renderer#2206 (3).
+    it('answered at once: no payment', async (): Promise<void> => {
+      expect(await hold(paying(), 'computer', ['Accept', 'Terminate'])).eql({
         steps: [
           'computer: Initiate',
           'person: Accept (of Accept, Decline)',
           'computer: says civ2.greeting.0',
           'computer: JoinWar third',
           'person: Accept (of Decline, Accept)',
-          'computer: JoinWar third',
-          'person: Decline (of Decline, Accept)',
           'computer: says civ2.welcome-ally',
           'person: Terminate',
         ],
@@ -335,7 +234,6 @@ describe("the computer player's business", (): void => {
             'AGGRESSOR, AGGRESSOR_LONG, WAR_THIS_TURN, EVER_MET',
           ],
           'computer to person: attitude': [40, 35],
-          'computer to person: patience spent': [0, 1],
           'computer to person: credit': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: call for help against': ['third', 'nobody'],
@@ -348,15 +246,10 @@ describe("the computer player's business", (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (3). It asks for the same war again, the call answered or not.
-    it('answered for a payment: the gold, then the war, and it asks again, as it is today', async (): Promise<void> => {
+    // civ-clone/web-renderer#2206 (3).
+    it('answered for a payment: the gold, then the war', async (): Promise<void> => {
       expect(
-        await hold(paying(), 'computer', [
-          'Decline',
-          'Accept',
-          'Decline',
-          'Terminate',
-        ])
+        await hold(paying(), 'computer', ['Decline', 'Accept', 'Terminate'])
       ).eql({
         steps: [
           'computer: Initiate',
@@ -366,8 +259,6 @@ describe("the computer player's business", (): void => {
           'person: Decline (of Decline, Accept)',
           'computer: Gift 150 gold',
           'person: Accept (of Accept, Decline)',
-          'computer: JoinWar third',
-          'person: Decline (of Decline, Accept)',
           'computer: says civ2.welcome-ally',
           'person: Terminate',
         ],
@@ -386,7 +277,6 @@ describe("the computer player's business", (): void => {
             'AGGRESSOR, AGGRESSOR_LONG, WAR_THIS_TURN, EVER_MET',
           ],
           'computer to person: attitude': [40, 35],
-          'computer to person: patience spent': [0, 1],
           'computer to person: credit': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: call for help against': ['third', 'nobody'],
@@ -403,13 +293,9 @@ describe("the computer player's business", (): void => {
     });
 
     // civ-clone/web-renderer#2206 (3).
-    it('its payment refused too, when it was warm: 100 colder, then asked again, and the alliance ends all the same, as it is today', async (): Promise<void> => {
+    it('its payment refused too, when it was warm: 100 colder, still allied, and the talks end', async (): Promise<void> => {
       expect(
-        await hold(paying({ feeling: 0 }), 'computer', [
-          'Decline',
-          'Decline',
-          'Decline',
-        ])
+        await hold(paying({ feeling: 0 }), 'computer', ['Decline', 'Decline'])
       ).eql({
         steps: [
           'computer: Initiate',
@@ -419,26 +305,17 @@ describe("the computer player's business", (): void => {
           'person: Decline (of Decline, Accept)',
           'computer: Gift 150 gold',
           'person: Decline (of Accept, Decline)',
-          'computer: JoinWar third',
-          'person: Decline (of Decline, Accept)',
-          'computer: says civ2.ally-dismissed',
           'computer: Terminate',
         ],
         changes: {
-          'person and computer: declarations': ['Alliance, Peace', 'Peace'],
           'person and computer: last contact': [80, 100],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: attitude': [0, 100],
-          'computer to person: patience spent': [0, 2],
+          'computer to person: patience spent': [0, 1],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: call for help against': ['third', 'nobody'],
         },
-        events: [
-          'diplomacy:declaration-expired Alliance computer',
-          'player:declaration-expired computer Alliance computer',
-          'player:declaration-expired person Alliance computer',
-          'civ2-diplomacy:alliance-cancelled computer person',
-        ],
+        events: [],
         feelings: ['computer to person: 0 to 100, for help-refused'],
         draws: 1,
         offered: [],
@@ -1726,15 +1603,52 @@ describe("the computer player's business", (): void => {
         treaty: 'peace',
       });
 
-    // civ-clone/web-renderer#2206 (1). It means to ask for a second and never does, so it counts itself unpaid.
-    it('in an advance, given with its army near a city and more to give: it declares war all the same, as it is today', async (): Promise<void> => {
-      expect(await hold(besieging(), 'computer', ['Accept'])).eql({
+    // civ-clone/web-renderer#2206 (1).
+    it('in an advance, given with its army near a city and more to give: it demands a second, and is satisfied', async (): Promise<void> => {
+      expect(
+        await hold(besieging(), 'computer', ['Accept', 'Accept', 'Terminate'])
+      ).eql({
         steps: [
           'computer: Initiate',
           'person: Accept (of Accept, Decline)',
           'computer: says civ2.greeting.0',
           'computer: DemandTribute Computers',
           'person: Accept (of Decline, Accept)',
+          'computer: DemandTribute Wheel',
+          'person: Accept (of Decline, Accept)',
+          'computer: says civ2.welcome-peace',
+          'person: Terminate',
+        ],
+        changes: {
+          'computer: advances': ['none', 'Computers, Wheel'],
+          'person and computer: last contact': [80, 100],
+          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+          'computer to person: attitude': [40, 33],
+          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+        },
+        events: [
+          'advance:learned computer Computers',
+          'advance:learned computer Wheel',
+        ],
+        feelings: [
+          'computer to person: 40 to 34, for tribute',
+          'computer to person: 34 to 33, for tribute',
+        ],
+        draws: 1,
+        offered: [],
+      });
+    });
+
+    it('in an advance, given with its army near a city, and the second refused: it declares war', async (): Promise<void> => {
+      expect(await hold(besieging(), 'computer', ['Accept', 'Decline'])).eql({
+        steps: [
+          'computer: Initiate',
+          'person: Accept (of Accept, Decline)',
+          'computer: says civ2.greeting.0',
+          'computer: DemandTribute Computers',
+          'person: Accept (of Decline, Accept)',
+          'computer: DemandTribute Wheel',
+          'person: Decline (of Decline, Accept)',
           'computer: says civ2.war',
           'computer: Terminate',
         ],
@@ -1763,6 +1677,56 @@ describe("the computer player's business", (): void => {
           'computer to person: 40 to 34, for tribute',
           'computer to person: 34 to 75, for war',
         ],
+        draws: 1,
+        offered: [],
+      });
+    });
+
+    it('in a second advance, by an ally with its army near a city: refusing it costs nothing more, but it is still unpaid and ends the alliance', async (): Promise<void> => {
+      expect(
+        await hold(
+          threatening({
+            computer: { units: [{ name: 'elephant', at: 3, attack: 60 }] },
+            feeling: 100,
+            person: {
+              advances: [Computers, Bronze, Wheel],
+              cities: [{ name: 'Rome', at: 1 }],
+              gold: 0,
+            },
+            treaty: 'alliance',
+          }),
+          'computer',
+          ['Accept', 'Decline']
+        )
+      ).eql({
+        steps: [
+          'computer: Initiate',
+          'person: Accept (of Accept, Decline)',
+          'computer: says civ2.greeting.0',
+          'computer: DemandTribute Computers',
+          'person: Accept (of Decline, Accept)',
+          'computer: DemandTribute Wheel',
+          'person: Decline (of Decline, Accept)',
+          'computer: says civ2.ally-dismissed',
+          'computer: Terminate',
+        ],
+        changes: {
+          'computer: advances': ['none', 'Computers'],
+          'person and computer: declarations': ['Alliance, Peace', 'Peace'],
+          'person and computer: last contact': [80, 100],
+          'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+          'computer to person: attitude': [100, 94],
+          'computer to person: patience spent': [0, 1],
+          'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
+        },
+        events: [
+          'advance:learned computer Computers',
+          'diplomacy:declaration-expired Alliance computer',
+          'player:declaration-expired computer Alliance computer',
+          'player:declaration-expired person Alliance computer',
+          'civ2-diplomacy:alliance-cancelled computer person',
+        ],
+        feelings: ['computer to person: 100 to 94, for tribute'],
         draws: 1,
         offered: [],
       });
