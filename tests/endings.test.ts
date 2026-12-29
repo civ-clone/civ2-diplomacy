@@ -491,10 +491,7 @@ describe('the end of the talks', (): void => {
           ],
         },
         events: [],
-        feelings: [
-          'computer to person: 40 to 50, for tribute-demand',
-          'computer to person: 50 to 75, for war',
-        ],
+        feelings: ['computer to person: 40 to 75, for war'],
         draws: 1,
         offered: [],
       });
@@ -540,10 +537,7 @@ describe('the end of the talks', (): void => {
           'player:declaration-expired computer Peace computer',
           'player:declaration-expired person Peace computer',
         ],
-        feelings: [
-          'computer to person: 40 to 42, for withdrawal',
-          'computer to person: 42 to 75, for war',
-        ],
+        feelings: ['computer to person: 40 to 75, for war'],
         draws: 1,
         offered: [],
       });

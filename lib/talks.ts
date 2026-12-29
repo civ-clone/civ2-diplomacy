@@ -2039,6 +2039,9 @@ export const talks = ({ dependencies, random }: TalksRules) => {
       meeting.declareWar ||
       hasFlag(dependencies, computer, person, HOSTILE_INTENT | BROKEN)
     ) {
+      // It answers with war before it counts what the demand costs (`:1843-1857`).
+      demandCosts.set(proposal, 0);
+
       return plain(false, war);
     }
 

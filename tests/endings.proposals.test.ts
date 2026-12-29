@@ -855,10 +855,7 @@ describe("the person's proposals", (): void => {
           'player:declaration-expired computer Alliance computer',
           'player:declaration-expired person Alliance computer',
         ],
-        feelings: [
-          'computer to person: 40 to 50, for ask-ally',
-          'computer to person: 50 to 75, for war',
-        ],
+        feelings: ['computer to person: 40 to 75, for war'],
         draws: 1,
         offered: [],
       });
