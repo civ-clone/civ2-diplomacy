@@ -181,7 +181,9 @@ load for those it hasn't held.
 - **Computer players meeting** decide at most once per pair each turn, when their land units meet on land; the original
   decides at every meeting. Which pairs met this turn is a turn bit of our own (`COMPUTERS_MET`), saved. They make
   contact only this way: base-diplomacy's contact rule is replaced by one for a person's units, and a computer
-  player's unit meeting a person's makes contact whenever it is lost. Losing contact removes the pair's `Contact`,
+  player's unit meeting a person's makes contact whenever it is lost. A unit on land beside a city with no units in it
+  makes contact with the city's owner too, whoever plays either (`unit_reveal_surroundings_adjacent`), as it moves or is
+  made; the original also does so as a unit is activated. Losing contact removes the pair's `Contact`,
   allies' too, as the original clears the bit.
 - **Wonders:** the blocking-wonder refusal of an exchange reads the wonder the computer player is building, but doesn't
   compare the players' wonders in the wonder's group of seven.

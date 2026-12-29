@@ -45,6 +45,8 @@ import {
   signPeace,
 } from '../lib/effects';
 import { atWar, hostile, inContact } from '../lib/standing';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
+import Meets from '@civ-clone/library-diplomacy/Rules/Unit/Meets';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
 import GreatWall from '@civ-clone/base-wonder-great-wall/GreatWall';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
@@ -63,7 +65,6 @@ import MakesContact from '@civ-clone/library-diplomacy/Rules/Unit/MakesContact';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
 import UnitCreated from '@civ-clone/core-unit/Rules/Created';
 import { COMPUTERS_MET, EVER_MET, TURN_BITS } from '../lib/flags';
-import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import { sendHome, withdrawUnits } from '../lib/effects';
 import {
   lastContact,
@@ -995,6 +996,110 @@ describe('units meeting', (): void => {
     expect(contact(one, person)).false;
     moved(soldier);
     expect(contact(one, person)).true;
+  });
+
+  describe('beside a city with no units in it (`unit_reveal_surroundings_adjacent`)', (): void => {
+    // The first player's unit on land, beside the second's empty city, which is on land.
+    const beside = (sides: Parameters<typeof position>[0], water = false) => {
+      const setUp = position(sides),
+        [player, owner] = setUp.players,
+        { placed, square, place } = squares(setUp),
+        cityTile = square(false),
+        unit = place(player, square(water));
+
+      placed.set(cityTile, []);
+      (setUp.dependencies.cityRegistry as any).getByTile = (tile: unknown) =>
+        tile === cityTile ? { player: () => owner } : null;
+
+      return {
+        setUp,
+        player,
+        owner,
+        unit,
+        garrison: (by: Player) => place(by, cityTile),
+        moved: () => setUp.ruleRegistry.process(Moved, unit as any, null),
+        met: () => inContact(setUp.dependencies, player, owner),
+        lapse: () =>
+          setUp.interactionRegistry
+            .getByPlayers(player, owner)
+            .filter((interaction) => interaction instanceof Contact)
+            .forEach((found) => setUp.interactionRegistry.unregister(found)),
+        meets: () =>
+          setUp.ruleRegistry.process(Meets, unit as any).flat() as Player[],
+      };
+    };
+
+    it('makes contact with its owner, whoever plays either, and again once it lapses', (): void => {
+      [
+        [{ human: true }, {}],
+        [{}, { human: true }],
+        [{}, {}],
+      ].forEach((sides) => {
+        const { setUp, player, owner, lapse, met, moved } = beside(sides);
+
+        expect(met()).false;
+        moved();
+        expect(met()).true;
+
+        lapse();
+        clearBoth(setUp.dependencies, player, owner, TURN_BITS);
+        expect(met()).false;
+        moved();
+        expect(met()).true;
+      });
+    });
+
+    it('has two computer players meet as they do, once a turn', (): void => {
+      const { setUp, player, owner, lapse, met, moved } = beside([{}, {}]);
+
+      moved();
+      expect(hasFlag(setUp.dependencies, player, owner, COMPUTERS_MET)).true;
+      lapse();
+      moved();
+      expect(met()).false;
+    });
+
+    it('makes contact as a unit is made there', (): void => {
+      const { setUp, met, unit } = beside([{ human: true }, {}]);
+
+      setUp.ruleRegistry.process(UnitCreated, unit as any);
+      expect(met()).true;
+    });
+
+    it('makes none from the sea, nor for or with the barbarians', (): void => {
+      const atSea = beside([{ human: true }, {}], true),
+        raiders = beside([{}, {}]),
+        raided = beside([{ human: true }, {}]);
+
+      atSea.moved();
+      expect(atSea.met()).false;
+
+      raiders.player.setCivilization(new Barbarian());
+      raiders.moved();
+      expect(raiders.met()).false;
+
+      raided.owner.setCivilization(new Barbarian());
+      raided.moved();
+      expect(raided.met()).false;
+    });
+
+    it('has the two talk the turn they make contact, and not after', (): void => {
+      const { setUp, garrison, meets, moved, owner } = beside([
+        { human: true },
+        {},
+      ]);
+
+      expect(meets()).eql([]);
+      moved();
+      expect(meets().includes(owner)).true;
+
+      setUp.dependencies.turn.increment();
+      expect(meets().includes(owner)).false;
+
+      setUp.dependencies.turn.set(100);
+      garrison(owner);
+      expect(meets().includes(owner)).false;
+    });
   });
 
   it('makes contact with whoever an add-on’s MakesContact rule names for where a unit stands, computers meeting as they do (civ-clone/plugin-culture#13)', (): void => {
