@@ -314,11 +314,11 @@ describe('talks', (): void => {
     expect(setUp.gold.get(setUp.human)).equal(50);
   });
 
-  it('pulls back its units when a peace partner asks, 2 colder', async (): Promise<void> => {
+  it('is 2 colder when a peace partner asks it to pull back units it hasn’t there', async (): Promise<void> => {
     const setUp = meet({}, {}, 'peace', 30);
 
     expect(await propose(opened(setUp), setUp.human, 'DemandWithdrawal')).eql([
-      'Accept',
+      'Decline',
     ]);
     expect(attitude(setUp.dependencies).get(setUp.ai, setUp.human)).equal(32);
   });
@@ -366,7 +366,7 @@ describe('talks', (): void => {
 
     expect(
       await propose(opened(noPeace), noPeace.human, 'ExchangeKnowledge')
-    ).eql(['SellAdvance', 'Decline']);
+    ).eql(['SellAdvance', 'Accept']);
     expect(noPeace.advances.get(noPeace.human)!.length).equal(2);
     expect(noPeace.gold.get(noPeace.human)).lessThan(2000);
 

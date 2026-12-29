@@ -1,5 +1,6 @@
 import Deal from '@civ-clone/core-deal/Deal';
 import Lapsed from '@civ-clone/core-diplomacy/Proposal/Lapsed';
+import { unitsToWithdraw } from './effects';
 import WithdrawalTerm from '@civ-clone/base-deal-term-withdrawal/WithdrawalTerm';
 import { handedOver, proposals } from './proposals';
 import {
@@ -433,6 +434,8 @@ export interface Outcome {
   attitude?: number;
   // A ceasefire granted with tribute paid (`diplo_answer_demand`, `:2072-2077`).
   ceasefire?: boolean;
+  // Asked for help or an exchange, it has sold an advance instead: that was its answer, and nothing more is handed over.
+  sold?: boolean;
   // The computer player's units leave the person's land (withdrawal).
   withdraws?: boolean;
   // The war the computer player declares, or that the person is asked to.
@@ -1851,8 +1854,9 @@ export const talks = ({ dependencies, random }: TalksRules) => {
               ),
           ],
           off: () => ({}),
-          accept: false,
-          onAccept: {},
+          // As for an ally's help.
+          accept: true,
+          onAccept: { sold: true },
           onDecline: {},
         };
       }
@@ -2083,7 +2087,10 @@ export const talks = ({ dependencies, random }: TalksRules) => {
               5 + (drawn(proposal, 'withdraw', random) < 0.5 ? 0 : 1) &&
             !hasFlag(dependencies, computer, person, CHANGED_THIS_TURN) &&
             meeting.live.value > 25
-          )),
+          )) &&
+        // With none there, it is as if it hadn't agreed: nothing is said of them, and a demand for it may even bring war
+        //  (`units_moved`, `:1956-1977`).
+        unitsToWithdraw(dependencies, computer, person).length > 0,
       patienceSpent: number = kind === 5 ? 1 : 0;
 
     if (withdraws && kind === 5) {
@@ -2142,9 +2149,10 @@ export const talks = ({ dependencies, random }: TalksRules) => {
               ),
           ],
           off: () => base,
-          accept: false,
-          onAccept: {},
-          onDecline: base,
+          // Bought, that was its answer: it has nothing to refuse (civ-clone/web-renderer#2206).
+          accept: true,
+          onAccept: { ...base, sold: true },
+          onDecline: {},
         };
       }
 
@@ -2224,10 +2232,12 @@ export const talks = ({ dependencies, random }: TalksRules) => {
   //  tribute or help, or when it gives an advance rather than exchanging one.
   const settledOn = (
     { computer, person }: Sides,
-    { gives = [], withdraws = false }: Outcome
+    { gives = [], sold = false, withdraws = false }: Outcome
   ): Deal | null =>
     gives.length === 0
-      ? null
+      ? sold
+        ? new Deal(person, computer)
+        : null
       : new Deal(
           person,
           computer,

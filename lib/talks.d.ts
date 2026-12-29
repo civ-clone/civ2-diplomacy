@@ -128,6 +128,7 @@ export interface Outcome {
   second?: Advance | null;
   attitude?: number;
   ceasefire?: boolean;
+  sold?: boolean;
   withdraws?: boolean;
   war?: boolean;
   cancelsAlliance?: boolean;
