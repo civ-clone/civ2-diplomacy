@@ -1,5 +1,6 @@
 import { TurnStartRules } from './turnStart';
 import Dependencies from '../Dependencies';
+import Meets from '@civ-clone/library-diplomacy/Rules/Unit/Meets';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import UnitCreated from '@civ-clone/core-unit/Rules/Created';
@@ -15,6 +16,10 @@ import InteractionCreated from '@civ-clone/core-diplomacy/Rules/Interaction/Crea
  *   (`contactOnMove`).
  * - `<prefix>:unit/moved/contact-person`: a computer player's unit meeting a person's makes contact, looked up in the
  *   registry each time, so contact lost is made again.
+ * - `<prefix>:unit/moved/contact-empty-city` and `<prefix>:unit/created/contact-empty-city`: any unit on land beside a
+ *   city with no units in it, whose owner its player isn't in contact with, meets the owner, as if a unit were there
+ *   (`unit_reveal_surroundings_adjacent`, `src/auto/unit.cpp`). Contact that has lapsed is made again, as the original
+ *   tests the bit a lapse clears. `<prefix>:unit/meets/empty-city` (`Meets`) has the two talk the turn they do.
  * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands, and
  *   has never been in contact with its player (`EVER_MET`), makes first contact with it, as if their units had met;
  *   two computer players meet through `civsMeet`, wherever the unit is, as the add-on says. None of the original's
@@ -37,5 +42,5 @@ export declare const movedRules: (
   prefix: string,
   dependencies: Dependencies,
   rules: TurnStartRules
-) => (Moved | UnitCreated | TurnStart | InteractionCreated)[];
+) => (Moved | UnitCreated | TurnStart | InteractionCreated | Meets)[];
 export default movedRules;

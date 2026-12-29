@@ -5,6 +5,7 @@ import Low from '@civ-clone/core-rule/Priorities/Low';
 import Dependencies from '../Dependencies';
 import Effect from '@civ-clone/core-rule/Effect';
 import MakesContact from '@civ-clone/library-diplomacy/Rules/Unit/MakesContact';
+import Meets from '@civ-clone/library-diplomacy/Rules/Unit/Meets';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
@@ -39,6 +40,10 @@ const barbarian = (player: Player): boolean => {
  *   (`contactOnMove`).
  * - `<prefix>:unit/moved/contact-person`: a computer player's unit meeting a person's makes contact, looked up in the
  *   registry each time, so contact lost is made again.
+ * - `<prefix>:unit/moved/contact-empty-city` and `<prefix>:unit/created/contact-empty-city`: any unit on land beside a
+ *   city with no units in it, whose owner its player isn't in contact with, meets the owner, as if a unit were there
+ *   (`unit_reveal_surroundings_adjacent`, `src/auto/unit.cpp`). Contact that has lapsed is made again, as the original
+ *   tests the bit a lapse clears. `<prefix>:unit/meets/empty-city` (`Meets`) has the two talk the turn they do.
  * - `<prefix>:unit/moved/contact-added`: whoever an add-on's `MakesContact` rules name for where a unit stands, and
  *   has never been in contact with its player (`EVER_MET`), makes first contact with it, as if their units had met;
  *   two computer players meet through `civsMeet`, wherever the unit is, as the add-on says. None of the original's
@@ -61,7 +66,7 @@ export const movedRules = (
   prefix: string,
   dependencies: Dependencies,
   rules: TurnStartRules
-): (Moved | UnitCreated | TurnStart | InteractionCreated)[] => {
+): (Moved | UnitCreated | TurnStart | InteractionCreated | Meets)[] => {
   const computer = (player: Player): boolean =>
       !human(dependencies, player) && !barbarian(player),
     person = (player: Player): boolean =>
@@ -86,6 +91,31 @@ export const movedRules = (
     everMet = (player: Player, other: Player): boolean =>
       hasFlag(dependencies, player, other, EVER_MET) ||
       inContact(dependencies, player, other),
+    // Two players meet for where a unit of one is: two computer players as the original has them meet, deciding as they
+    //  do, once a turn; anyone else makes contact.
+    meet = (player: Player, other: Player): void => {
+      if (computer(player) && computer(other)) {
+        if (
+          hasFlag(dependencies, player, other, COMPUTERS_MET) ||
+          hasFlag(dependencies, other, player, COMPUTERS_MET)
+        ) {
+          return;
+        }
+
+        setBoth(dependencies, player, other, COMPUTERS_MET);
+        civsMeet(dependencies, player, other, rules);
+
+        return;
+      }
+
+      makeContact(
+        dependencies.interactionRegistry,
+        player,
+        other,
+        dependencies.ruleRegistry,
+        dependencies.turn
+      );
+    },
     // First contact an add-on has `unit` make where it stands, with players it has never been in contact with: two
     //  computer players meet as the original has them meet (`civsMeet`), on land or at sea, as the add-on says; anyone
     //  else makes contact. Players who have met go on meeting only as the original's rules have them meet, when their
@@ -104,30 +134,38 @@ export const movedRules = (
           return;
         }
 
-        // Two computer players meet as the original has them meet, deciding as they do, wherever the unit is.
-        if (computer(player) && computer(other)) {
-          if (
-            hasFlag(dependencies, player, other, COMPUTERS_MET) ||
-            hasFlag(dependencies, other, player, COMPUTERS_MET)
-          ) {
-            return;
-          }
-
-          setBoth(dependencies, player, other, COMPUTERS_MET);
-          civsMeet(dependencies, player, other, rules);
-
-          return;
-        }
-
-        makeContact(
-          dependencies.interactionRegistry,
-          player,
-          other,
-          dependencies.ruleRegistry,
-          dependencies.turn
-        );
+        meet(player, other);
       });
     },
+    // The owners of the cities with no units in them beside `unit`, which is on land.
+    emptyCityOwners = (unit: Unit): Player[] =>
+      unit.tile().isWater() || barbarian(unit.player())
+        ? []
+        : Array.from(
+            new Set<Player>(
+              unit
+                .tile()
+                .getNeighbours()
+                .flatMap((tile: Tile): Player[] => {
+                  const city = dependencies.cityRegistry.getByTile(tile);
+
+                  return city !== null &&
+                    dependencies.unitRegistry.getByTile(tile).length === 0
+                    ? [city.player()]
+                    : [];
+                })
+            )
+          ).filter(
+            (owner: Player): boolean =>
+              owner !== unit.player() && !barbarian(owner)
+          ),
+    contactEmptyCity = (unit: Unit): void =>
+      emptyCityOwners(unit)
+        .filter(
+          (owner: Player): boolean =>
+            !inContact(dependencies, unit.player(), owner)
+        )
+        .forEach((owner: Player): void => meet(unit.player(), owner)),
     {
       canMakeContact,
       besideAnother,
@@ -202,6 +240,30 @@ export const movedRules = (
               dependencies.turn
             );
           })
+      )
+    ),
+    new Moved(
+      `${prefix}:unit/moved/contact-empty-city`,
+      new Effect((unit: Unit): void => contactEmptyCity(unit))
+    ),
+    new UnitCreated(
+      `${prefix}:unit/created/contact-empty-city`,
+      // Late, so the unit is registered and set up before anyone reads it.
+      new Low(),
+      new Effect((unit: Unit): void => contactEmptyCity(unit))
+    ),
+    new Meets(
+      `${prefix}:unit/meets/empty-city`,
+      new Effect((unit: Unit): Player[] =>
+        emptyCityOwners(unit).filter((owner: Player): boolean =>
+          dependencies.interactionRegistry
+            .getByPlayers(unit.player(), owner)
+            .some(
+              (interaction) =>
+                interaction instanceof Contact &&
+                interaction.when() === dependencies.turn.value()
+            )
+        )
       )
     ),
     new Moved(
