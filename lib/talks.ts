@@ -334,9 +334,15 @@ export const begin = (
       hadCeasefire:
         treaty(dependencies, computer, person) === TreatyLevel.Ceasefire,
       // Units that meet make contact (base-diplomacy's `movedRules`) before talks open; the original opens them first,
-      //  so contact made this turn with no talks before counts as none.
+      //  so contact made this turn with no talks before counts as none. So does contact made on an earlier turn, as an
+      //  add-on's can be (`contactAdded`), at the first audience of the computer player's own, which is then recorded
+      //  as contact (civ-clone/web-renderer#2434). Not at talks the person opens, which aren't: it would count as none
+      //  at each of them.
       noContact:
         !inContact(dependencies, computer, person) ||
+        (last === undefined &&
+          sides.computerLed &&
+          treaty(dependencies, computer, person) === TreatyLevel.Contact) ||
         (last === undefined &&
           dependencies.interactionRegistry
             .getByPlayers(computer, person)
