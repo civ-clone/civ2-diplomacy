@@ -128,12 +128,18 @@ export interface Outcome {
   second?: Advance | null;
   attitude?: number;
   ceasefire?: boolean;
+  sold?: boolean;
   withdraws?: boolean;
   war?: boolean;
   cancelsAlliance?: boolean;
 }
 /** What answering `action` brings, if anything (`Outcome`). */
 export declare const outcomeOf: (action: object) => Outcome;
+/**
+ * What the person's demand costs in attitude, or `undefined` if it hasn't been answered. The original counts it before
+ *  its answer hands anything over (`diplo_answer_demand`, `:1967-1981`), so an advance sold or given doesn't change it.
+ */
+export declare const demandCostOf: (demand: object) => number | undefined;
 /** Notes that `demand` is met: a deal agreed in its place counts, though nobody accepts the demand itself. */
 export declare const meet: (demand: object) => void;
 /**

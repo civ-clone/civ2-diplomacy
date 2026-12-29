@@ -380,16 +380,20 @@ export const sendHome = (dependencies: Dependencies, unit: Unit): boolean => {
 };
 
 /**
- * A computer player withdraws its units from a person's land (`diplo_answer_demand`, `:1907-1935`): each of its land
- *  units on land, not a diplomat or trade unit, within 2 squares of one of the person's cities goes to its own nearest
- *  city. Answers how many moved.
+ * The units a computer player would withdraw from a person's land (`diplo_answer_demand`, `:1907-1935`): each of its
+ *  land units on land, not a diplomat or trade unit, within 2 tiles of one of the person's cities. None, with no city
+ *  of its own for them to go to.
  */
-export const withdrawUnits = (
+export const unitsToWithdraw = (
   dependencies: Dependencies,
   computer: Player,
   person: Player
-): number => {
+): Unit[] => {
   const cities = dependencies.cityRegistry.getByPlayer(person);
+
+  if (dependencies.cityRegistry.getByPlayer(computer).length === 0) {
+    return [];
+  }
 
   return dependencies.unitRegistry
     .getByPlayer(computer)
@@ -400,6 +404,15 @@ export const withdrawUnits = (
         !tradeUnit(unit) &&
         !diplomaticUnit(unit) &&
         cities.some((city: City) => unit.tile().distanceFrom(city.tile()) < 3)
-    )
-    .filter((unit: Unit) => sendHome(dependencies, unit)).length;
+    );
 };
+
+/** Those units go to its nearest cities. Answers how many moved. */
+export const withdrawUnits = (
+  dependencies: Dependencies,
+  computer: Player,
+  person: Player
+): number =>
+  unitsToWithdraw(dependencies, computer, person).filter((unit: Unit) =>
+    sendHome(dependencies, unit)
+  ).length;

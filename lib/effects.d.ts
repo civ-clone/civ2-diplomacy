@@ -105,10 +105,16 @@ export declare const sendHome: (
   unit: Unit
 ) => boolean;
 /**
- * A computer player withdraws its units from a person's land (`diplo_answer_demand`, `:1907-1935`): each of its land
- *  units on land, not a diplomat or trade unit, within 2 squares of one of the person's cities goes to its own nearest
- *  city. Answers how many moved.
+ * The units a computer player would withdraw from a person's land (`diplo_answer_demand`, `:1907-1935`): each of its
+ *  land units on land, not a diplomat or trade unit, within 2 tiles of one of the person's cities. None, with no city
+ *  of its own for them to go to.
  */
+export declare const unitsToWithdraw: (
+  dependencies: Dependencies,
+  computer: Player,
+  person: Player
+) => Unit[];
+/** Those units go to its nearest cities. Answers how many moved. */
 export declare const withdrawUnits: (
   dependencies: Dependencies,
   computer: Player,

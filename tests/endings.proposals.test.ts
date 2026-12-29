@@ -24,7 +24,7 @@ describe("the person's proposals", (): void => {
       units: [{ name: 'legion', at: 2, attack: 4, defence: 2 }],
     };
 
-    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    // A demand is always there to make, as in the original, even where nothing would be paid. The page never says how much.
     it('in contact with no treaty: peace, tribute, the favours and the gifts, as it is today', async (): Promise<void> => {
       expect(
         (
@@ -52,7 +52,7 @@ describe("the person's proposals", (): void => {
       ]);
     });
 
-    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    // A demand is always there to make, as in the original, even where nothing would be paid. The page never says how much.
     it('at peace: an alliance, tribute and a withdrawal, as it is today', async (): Promise<void> => {
       expect(
         (await hold(meet({ person: { gold: 60 }, treaty: 'peace' }), 'person'))
@@ -76,7 +76,7 @@ describe("the person's proposals", (): void => {
       ]);
     });
 
-    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    // A demand is always there to make, as in the original, even where nothing would be paid. The page never says how much.
     it('under a ceasefire: peace, as it is today', async (): Promise<void> => {
       expect((await hold(meet({ treaty: 'ceasefire' }), 'person')).offered).eql(
         ['OfferPeace', 'DemandTribute 0 gold', 'ShareMaps', 'Terminate']
@@ -458,6 +458,7 @@ describe("the person's proposals", (): void => {
       });
     });
 
+    // Asking one that knows more costs nothing (`:1967-1981`), even where what it gives evens the two up.
     it('given as an advance when the ally knows more', async (): Promise<void> => {
       expect(
         await hold(
@@ -483,12 +484,11 @@ describe("the person's proposals", (): void => {
         changes: {
           'person: advances': ['Bronze', 'Bronze, Wheel'],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
-          'computer to person: attitude': [40, 45],
           'computer to person: patience spent': [0, 8],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: ['advance:learned person Wheel'],
-        feelings: ['computer to person: 40 to 45, for ask-ally'],
+        feelings: [],
         draws: 1,
         offered: [],
       });
@@ -548,8 +548,7 @@ describe("the person's proposals", (): void => {
         treaty: 'alliance',
       });
 
-    // civ-clone/web-renderer#2206 (7).
-    it('an advance offered for sale instead, and bought: the request is still refused, as it is today', async (): Promise<void> => {
+    it('an advance offered for sale instead, and bought: that was the help, so nothing is refused', async (): Promise<void> => {
       expect(await hold(seller(1000), 'person', ['AskAlly', 'Accept'])).eql({
         steps: [
           'person: Initiate',
@@ -559,7 +558,7 @@ describe("the person's proposals", (): void => {
           'person: AskAlly',
           'computer: SellAdvance Wheel for 100 gold',
           'person: Accept (of Decline, Accept)',
-          'computer: Decline',
+          'computer: Accept',
           'computer: says civ2.patience-ally',
           'computer: Terminate',
         ],
@@ -577,6 +576,25 @@ describe("the person's proposals", (): void => {
         draws: 1,
         offered: [],
       });
+    });
+
+    // The original counts what asking costs before it answers (`:1967-1981`): the sale evens their advances up, but too
+    //  late to matter.
+    it('an advance offered for sale instead, by one ahead only by that advance: asking still costs nothing', async (): Promise<void> => {
+      const { changes, feelings } = await hold(
+        meet({
+          computer: { advances: [Wheel], rank: 6 },
+          met: 95,
+          person: { gold: 1000, rank: 5 },
+          treaty: 'alliance',
+        }),
+        'person',
+        ['AskAlly', 'Accept']
+      );
+
+      expect(changes['person: advances']).eql(['none', 'Wheel']);
+      expect(changes['computer to person: attitude']).undefined;
+      expect(feelings).eql([]);
     });
 
     it('an advance offered for sale instead, and not bought', async (): Promise<void> => {
@@ -837,10 +855,7 @@ describe("the person's proposals", (): void => {
           'player:declaration-expired computer Alliance computer',
           'player:declaration-expired person Alliance computer',
         ],
-        feelings: [
-          'computer to person: 40 to 50, for ask-ally',
-          'computer to person: 50 to 75, for war',
-        ],
+        feelings: ['computer to person: 40 to 75, for war'],
         draws: 1,
         offered: [],
       });
@@ -864,8 +879,7 @@ describe("the person's proposals", (): void => {
         },
       });
 
-    // civ-clone/web-renderer#2206 (8). It says 0 units left.
-    it('paid in gold at peace, as it is today', async (): Promise<void> => {
+    it('paid in gold at peace', async (): Promise<void> => {
       expect(
         await hold(afraid({ treaty: 'peace' }), 'person', ['DemandTribute'])
       ).eql({
@@ -887,10 +901,7 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 5],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [
-          'gold:received person 400',
-          'civ2-diplomacy:units-withdrawn computer person 0',
-        ],
+        events: ['gold:received person 400'],
         feelings: ['computer to person: 40 to 50, for tribute-demand'],
         draws: 1,
         offered: [],
@@ -974,8 +985,7 @@ describe("the person's proposals", (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (8). It says 0 units left.
-    it('paid with an advance when the computer player knows more, as it is today', async (): Promise<void> => {
+    it('paid with an advance when the computer player knows more', async (): Promise<void> => {
       expect(
         await hold(
           afraid({ computer: { advances: [Wheel] }, treaty: 'peace' }),
@@ -1000,10 +1010,7 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 5],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: [
-          'advance:learned person Wheel',
-          'civ2-diplomacy:units-withdrawn computer person 0',
-        ],
+        events: ['advance:learned person Wheel'],
         feelings: ['computer to person: 40 to 50, for tribute-demand'],
         draws: 1,
         offered: [],
@@ -1073,8 +1080,7 @@ describe("the person's proposals", (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (8) and (10).
-    it('refused, however afraid, by the owner of the Great Wall, as it is today', async (): Promise<void> => {
+    it('refused, however afraid, by the owner of the Great Wall', async (): Promise<void> => {
       expect(
         await hold(
           afraid({ computer: { wonders: [GreatWall] }, treaty: 'peace' }),
@@ -1098,14 +1104,14 @@ describe("the person's proposals", (): void => {
           'computer to person: patience spent': [0, 5],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: ['civ2-diplomacy:units-withdrawn computer person 0'],
+        events: [],
         feelings: ['computer to person: 40 to 50, for tribute-demand'],
         draws: 1,
         offered: [],
       });
     });
 
-    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    // A demand is always there to make, as in the original, even where nothing would be paid. The page never says how much.
     it('refused by one with nothing to fear: 10 colder, as it is today', async (): Promise<void> => {
       expect(
         await hold(meet({ computer: { gold: 400 } }), 'person', [
@@ -1135,7 +1141,46 @@ describe("the person's proposals", (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    it('paid by one with units there: they leave as it pays, and that is told once', async (): Promise<void> => {
+      const { changes, events, steps } = await hold(
+        afraid({
+          computer: {
+            cities: [{ name: 'Ur', at: 21 }],
+            units: [{ name: 'horsemen', at: 3 }],
+          },
+          treaty: 'peace',
+        }),
+        'person',
+        ['DemandTribute']
+      );
+
+      expect(steps).include('computer: Accept');
+      expect(changes['person: gold']).eql([0, 400]);
+      expect(changes['unit horsemen']).eql([
+        "computer's at 3, with orders",
+        "computer's at 21",
+      ]);
+      expect(events.filter((event) => event.includes('units-withdrawn'))).eql([
+        'civ2-diplomacy:units-withdrawn computer person 1',
+      ]);
+    });
+
+    it('refused by one with units there but no city for them to go to: nothing is said of them', async (): Promise<void> => {
+      const { changes, events } = await hold(
+        meet({
+          computer: { units: [{ name: 'horsemen', at: 3 }] },
+          person: { cities: [{ name: 'Rome', at: 1 }] },
+          treaty: 'peace',
+        }),
+        'person',
+        ['DemandTribute']
+      );
+
+      expect(changes['unit horsemen']).undefined;
+      expect(events).eql([]);
+    });
+
+    // A demand is always there to make, as in the original, even where nothing would be paid. The page never says how much.
     it("refused at peace: its units leave the person's land all the same, as it is today", async (): Promise<void> => {
       expect(
         await hold(
@@ -1178,7 +1223,7 @@ describe("the person's proposals", (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    // A demand is always there to make, as in the original, even where nothing would be paid. The page never says how much.
     it('refused by one that is cold and fears nothing: it declares war, as it is today', async (): Promise<void> => {
       expect(
         await hold(meet({ feeling: 70 }), 'person', ['DemandTribute'])
@@ -1214,7 +1259,7 @@ describe("the person's proposals", (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (10). The demand is for 0 gold.
+    // A demand is always there to make, as in the original, even where nothing would be paid. The page never says how much.
     it('refused by one that is cold, afraid and penniless: war one time in three, as it is today', async (): Promise<void> => {
       const penniless = (chance: number) =>
         hold(
@@ -1283,15 +1328,29 @@ describe("the person's proposals", (): void => {
   });
 
   describe('a demand to withdraw', (): void => {
-    const trespassing = (feeling: number) =>
+    const trespassing = (
+      feeling: number,
+      {
+        chance,
+        government,
+        there = true,
+      }: {
+        chance?: number[];
+        government?: 'republic' | 'democracy';
+        // Whether any of its soldiers are near the person's city.
+        there?: boolean;
+      } = {}
+    ) =>
       meet({
+        ...(chance ? { chance } : {}),
         computer: {
+          ...(government ? { government } : {}),
           cities: [
             { name: 'Ur', at: 21 },
             { name: 'Uruk', at: 48 },
           ],
           units: [
-            { name: 'horsemen', at: 3, attack: 0 },
+            ...(there ? [{ name: 'horsemen', at: 3, attack: 0 }] : []),
             { name: 'archers', at: 4, attack: 0 },
             { name: 'caravan', at: 2, attack: 0, traits: [TradeMissions] },
             { name: 'trireme', at: 12, attack: 0 },
@@ -1369,20 +1428,18 @@ describe("the person's proposals", (): void => {
       });
     });
 
-    const cold = (government: 'republic' | 'democracy', chance: number) =>
+    const cold = (
+      government: 'republic' | 'democracy',
+      chance: number,
+      there: boolean = true
+    ) =>
       hold(
-        meet({
-          chance: [0, chance],
-          computer: { government },
-          feeling: 80,
-          treaty: 'peace',
-        }),
+        trespassing(80, { chance: [0, chance], government, there }),
         'person',
         ['DemandWithdrawal']
       );
 
-    // civ-clone/web-renderer#2206 (8). It says 0 units left.
-    it('agreed by a Democracy as cold, as it is today', async (): Promise<void> => {
+    it('agreed by a Democracy as cold', async (): Promise<void> => {
       expect(await cold('democracy', 0.5)).eql({
         steps: [
           'person: Initiate',
@@ -1395,20 +1452,23 @@ describe("the person's proposals", (): void => {
           'computer: Terminate',
         ],
         changes: {
+          'unit horsemen': ["computer's at 3, with orders", "computer's at 21"],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: attitude': [80, 82],
           'computer to person: patience spent': [0, 3],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: ['civ2-diplomacy:units-withdrawn computer person 0'],
+        events: [
+          'unit:looks horsemen 21',
+          'civ2-diplomacy:units-withdrawn computer person 1',
+        ],
         feelings: ['computer to person: 80 to 82, for withdrawal'],
         draws: 2,
         offered: [],
       });
     });
 
-    // civ-clone/web-renderer#2206 (8). It says 0 units left.
-    it('one time in two agreed by a Republic as cold, the other time war, as it is today', async (): Promise<void> => {
+    it('one time in two agreed by a Republic as cold, the other time war', async (): Promise<void> => {
       expect(await cold('republic', 0.49)).eql({
         steps: [
           'person: Initiate',
@@ -1421,12 +1481,16 @@ describe("the person's proposals", (): void => {
           'computer: Terminate',
         ],
         changes: {
+          'unit horsemen': ["computer's at 3, with orders", "computer's at 21"],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
           'computer to person: attitude': [80, 82],
           'computer to person: patience spent': [0, 3],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
-        events: ['civ2-diplomacy:units-withdrawn computer person 0'],
+        events: [
+          'unit:looks horsemen 21',
+          'civ2-diplomacy:units-withdrawn computer person 1',
+        ],
         feelings: ['computer to person: 80 to 82, for withdrawal'],
         draws: 2,
         offered: [],
@@ -1465,6 +1529,32 @@ describe("the person's proposals", (): void => {
         draws: 2,
         offered: [],
       });
+    });
+
+    // `units_moved` (`:1956-1977`), civ-clone/web-renderer#2206.
+    it('with none of its units there, war from one that is cold, even a Democracy, and otherwise refused with nothing said of units', async (): Promise<void> => {
+      const coldly = await cold('democracy', 0.5, false),
+        warmly = await hold(trespassing(40, { there: false }), 'person', [
+          'DemandWithdrawal',
+          'Terminate',
+        ]);
+
+      expect(coldly.steps.slice(-3)).eql([
+        'computer: Decline',
+        'computer: says civ2.war',
+        'computer: Terminate',
+      ]);
+      expect(coldly.changes['person and computer: declarations']).eql([
+        'Peace',
+        'War by computer',
+      ]);
+      expect(warmly.steps.slice(-3)).eql([
+        'person: DemandWithdrawal',
+        'computer: Decline',
+        'person: Terminate',
+      ]);
+      expect(warmly.changes['computer to person: patience spent']).eql([0, 2]);
+      expect(warmly.events).eql([]);
     });
   });
 
@@ -1846,7 +1936,7 @@ describe("the person's proposals", (): void => {
           'person: ExchangeKnowledge Bronze',
           'computer: SellAdvance Wheel for 260 gold',
           'person: Accept (of Decline, Accept)',
-          'computer: Decline',
+          'computer: Accept',
           'person: Terminate',
         ],
         changes: {
@@ -1954,8 +2044,7 @@ describe("the person's proposals", (): void => {
       });
     });
 
-    // civ-clone/web-renderer#2206 (7). The same of an exchange asked of any of them.
-    it('a sale offered instead, and bought: the exchange is still refused, as it is today', async (): Promise<void> => {
+    it('a sale offered instead, and bought: that was its answer, so nothing is refused', async (): Promise<void> => {
       expect(
         await hold(
           behind({ feeling: 70, person: { gold: 2000 }, treaty: 'contact' }),
@@ -1973,7 +2062,7 @@ describe("the person's proposals", (): void => {
           'person: ExchangeKnowledge Bronze',
           'computer: SellAdvance Alphabet for 420 gold',
           'person: Accept (of Decline, Accept)',
-          'computer: Decline',
+          'computer: Accept',
           'computer: says civ2.patience',
           'computer: Terminate',
         ],
