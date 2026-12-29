@@ -1059,6 +1059,79 @@ describe('what the computer player says, as the original has it', (): void => {
     expect(kinds(negotiation)).eql(['Accept', 'Decline']);
   });
 
+  it('greets the person at its first audience, whichever turn contact was made on (civ-clone/web-renderer#2434)', async (): Promise<void> => {
+    const met = (talkedOn?: number) => {
+        const setUp = position([{ human: true }, {}], { turn: 100 }),
+          [human, ai] = setUp.players;
+
+        // Contact made on turn 97, with no talks then.
+        makeContact(setUp.interactionRegistry, human, ai, setUp.ruleRegistry, {
+          ...setUp.clock,
+          value: () => 97,
+        } as any);
+        attitude(setUp.dependencies).set(ai, human, 40);
+        clearBoth(setUp.dependencies, human, ai, TURN_BITS);
+
+        if (talkedOn !== undefined) {
+          recordContact(setUp.dependencies, ai, human, talkedOn);
+        }
+
+        return { ...setUp, human, ai };
+      },
+      audience = async (setUp: ReturnType<typeof met>) => {
+        const negotiation = new Negotiation(
+          setUp.ai,
+          setUp.human,
+          setUp.ruleRegistry
+        );
+
+        // Registered, it isn't taken for earlier talks of theirs.
+        setUp.interactionRegistry.register(negotiation);
+        await take(negotiation);
+
+        return negotiation;
+      },
+      setUp = met(),
+      first = await audience(setUp);
+
+    expect(kinds(first)).eql(['Accept', 'Decline']);
+    expect((await lines(first, setUp.human))[0].key()).match(
+      /^civ2\.greeting\./
+    );
+
+    // Once: the audience counts as contact, though turned away.
+    const again = met(),
+      declined = await audience(again);
+
+    await take(declined, named('Decline'));
+    expect(
+      begin(
+        again.dependencies,
+        new Negotiation(again.ai, again.human, again.ruleRegistry)
+      )!.noContact
+    ).false;
+
+    // Nor when they have talked before, or at talks the person opens.
+    const before = met(80),
+      { human, ai, dependencies, interactionRegistry, ruleRegistry } = met();
+
+    expect(
+      begin(
+        before.dependencies,
+        new Negotiation(before.ai, before.human, before.ruleRegistry)
+      )!.noContact
+    ).false;
+    const personLed = new Negotiation(human, ai, ruleRegistry);
+
+    expect(begin(dependencies, personLed)!.noContact).false;
+
+    // Nor at its first audience after those.
+    interactionRegistry.register(personLed);
+    expect(
+      begin(dependencies, new Negotiation(ai, human, ruleRegistry))!.noContact
+    ).false;
+  });
+
   it('gives the person the menu once when its patience is spent, then ends the talks with its patience line (`:3940-3966`, civ-clone/web-renderer#1943)', async (): Promise<void> => {
     const outOfPatience = async (
       treaty: 'peace' | 'alliance'
