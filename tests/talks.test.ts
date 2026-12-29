@@ -1085,6 +1085,8 @@ describe('what the computer player says, as the original has it', (): void => {
           setUp.ruleRegistry
         );
 
+        // Registered, it isn't taken for earlier talks of theirs.
+        setUp.interactionRegistry.register(negotiation);
         await take(negotiation);
 
         return negotiation;
@@ -1111,7 +1113,7 @@ describe('what the computer player says, as the original has it', (): void => {
 
     // Nor when they have talked before, or at talks the person opens.
     const before = met(80),
-      { human, ai, dependencies, ruleRegistry } = met();
+      { human, ai, dependencies, interactionRegistry, ruleRegistry } = met();
 
     expect(
       begin(
@@ -1119,8 +1121,14 @@ describe('what the computer player says, as the original has it', (): void => {
         new Negotiation(before.ai, before.human, before.ruleRegistry)
       )!.noContact
     ).false;
+    const personLed = new Negotiation(human, ai, ruleRegistry);
+
+    expect(begin(dependencies, personLed)!.noContact).false;
+
+    // Nor at its first audience after those.
+    interactionRegistry.register(personLed);
     expect(
-      begin(dependencies, new Negotiation(human, ai, ruleRegistry))!.noContact
+      begin(dependencies, new Negotiation(ai, human, ruleRegistry))!.noContact
     ).false;
   });
 
