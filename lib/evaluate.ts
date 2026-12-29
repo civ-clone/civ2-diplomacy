@@ -23,6 +23,7 @@ import City from '@civ-clone/core-city/City';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import Dependencies from './Dependencies';
 import Player from '@civ-clone/core-player/Player';
+import conductsDiplomacy from './conductsDiplomacy';
 import { ownsWonder, pacifies } from './wonders';
 import { lastContact } from '@civ-clone/base-diplomacy/lib/lastContact';
 import { readers } from './readers';
@@ -353,7 +354,9 @@ export const evaluate = (
 
       if (
         inContact(dependencies, other, third) &&
-        !atWar(dependencies, other, third)
+        !atWar(dependencies, other, third) &&
+        // Named in the talks, so only one it holds talks with itself.
+        conductsDiplomacy(dependencies, computer, third)
       ) {
         warTarget = third;
       }

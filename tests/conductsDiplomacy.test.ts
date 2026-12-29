@@ -35,7 +35,9 @@ import { askAudience } from '../lib/audiences';
 import { attitude } from '../lib/relations';
 import conductsDiplomacy from '../lib/conductsDiplomacy';
 import { declareWarQuietly } from '../lib/effects';
+import { evaluate } from '../lib/evaluate';
 import { expect } from 'chai';
+import { hold, meet as talksOf } from './lib/talksEndings';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import { meetingOf } from '../lib/talks';
 import { warned } from '../lib/border';
@@ -276,5 +278,147 @@ describe('ConductsDiplomacy', (): void => {
     declareWarQuietly(dependencies, one, apart);
 
     expect(atWar(dependencies, one, apart)).true;
+  });
+
+  // civ-clone/web-renderer#2427.
+  describe("as the third player of others' talks", (): void => {
+    type Options = Parameters<typeof talksOf>[0];
+
+    // Talks where nobody deals with the player named, if any.
+    const talks = (options: Options, apart?: string) => {
+        const setUp = talksOf(options);
+
+        if (apart !== undefined) {
+          setUp.ruleRegistry.register(
+            new ConductsDiplomacy(
+              new Effect(
+                (one: Player, other: Player): boolean =>
+                  ![one, other].includes(setUp.called(apart))
+              )
+            )
+          );
+        }
+
+        return setUp;
+      },
+      wars = (steps: string[]): string[] =>
+        steps.filter((step) => step.includes('JoinWar'));
+
+    it('is no target of a war it asks for', (): void => {
+      const target = (apart?: string) => {
+        const setUp = talks(
+          {
+            feelings: { 'computer third': 100, 'computer fourth': 100 },
+            others: { third: {}, fourth: {} },
+            treaties: {
+              'computer third': 'contact',
+              'computer fourth': 'contact',
+            },
+            treaty: 'peace',
+          },
+          apart
+        );
+        const { warTarget } = evaluate(
+          setUp.dependencies,
+          setUp.computer,
+          setUp.person
+        );
+
+        return warTarget && setUp.nameOf(warTarget);
+      };
+
+      expect(target()).equal('fourth');
+      expect(target('fourth')).equal('third');
+    });
+
+    it('is no target of an alliance it proposes', async (): Promise<void> => {
+      const asked = async (apart?: string) =>
+        wars(
+          (
+            await hold(
+              talks(
+                {
+                  feeling: 20,
+                  met: 180,
+                  others: { third: { rank: 9 }, fourth: { rank: 8 } },
+                  treaty: 'peace',
+                  turn: 201,
+                },
+                apart
+              ),
+              'computer'
+            )
+          ).steps
+        );
+
+      expect(await asked()).eql(['computer: JoinWar fourth']);
+      expect(await asked('fourth')).eql(['computer: JoinWar third']);
+    });
+
+    it('is no common enemy when an alliance is proposed to it', async (): Promise<void> => {
+      const asked = async (apart?: string) =>
+        wars(
+          (
+            await hold(
+              talks(
+                {
+                  computer: { rank: 1 },
+                  feeling: 60,
+                  level: 0,
+                  others: { third: { rank: 9 } },
+                  person: { rank: 2 },
+                  treaty: 'peace',
+                },
+                apart
+              ),
+              'person',
+              ['ProposeAlliance']
+            )
+          ).steps
+        );
+
+      expect(await asked()).eql(['computer: JoinWar third']);
+      expect(await asked('third')).eql([]);
+    });
+
+    it('is not among those a person can ask it to fight', async (): Promise<void> => {
+      const offered = async (apart?: string) =>
+        wars(
+          (
+            await hold(
+              talks(
+                { others: { third: {}, fourth: {} }, treaty: 'peace' },
+                apart
+              ),
+              'person'
+            )
+          ).offered
+        );
+
+      expect(await offered()).eql(['JoinWar third', 'JoinWar fourth']);
+      expect(await offered('third')).eql(['JoinWar fourth']);
+    });
+
+    it('is not spoken of as betrayed', async (): Promise<void> => {
+      const denounced = async (apart?: string) =>
+        (
+          await hold(
+            talks(
+              {
+                credits: { 'person third': -2 },
+                feeling: 40,
+                others: { third: {} },
+                treaty: 'war',
+              },
+              apart
+            ),
+            'computer',
+            ['Accept']
+          )
+        ).steps.filter((step) => step.includes('notorious'));
+
+      expect(await denounced()).length(1);
+      expect(await denounced('third')).eql([]);
+    });
   });
 });

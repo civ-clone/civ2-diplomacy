@@ -6,9 +6,10 @@ import Rule from '@civ-clone/core-rule/Rule';
  *  and peace it sees to itself.
  *
  * Two who don't are only ever in contact: they hold no talks, ask for no audience, make no alliance or war as their
- *  units meet, count no border incidents, and neither mean to break a treaty nor lose contact as time passes. What a
- *  player does to the other still counts: an attack, a city taken or a war declared breaks their treaty, and costs what
- *  it costs with anyone.
+ *  units meet, count no border incidents, and neither mean to break a treaty nor lose contact as time passes. Nor
+ *  does either name the other in its talks with someone else, as an enemy to fight or as one betrayed. What a player
+ *  does to the other still counts: an attack, a city taken or a war declared breaks their treaty, and costs what it
+ *  costs with anyone.
  */
 export declare class ConductsDiplomacy extends Rule<
   [player: Player, other: Player],
