@@ -15,6 +15,7 @@ import {
   helpBonus,
   wasForced,
   meetingOf,
+  demandCostOf,
   outcomeOf,
   sidesOf,
 } from '../talks';
@@ -1026,6 +1027,7 @@ export const attitudeRules = (
     valueOf = (meeting: Meeting, advance: Advance): number =>
       advanceValue(dependencies, meeting.sides.computer, advance),
     demand = (proposal: IProposal, meeting: Meeting): number =>
+      demandCostOf(proposal) ??
       demandAttitude(
         proposal instanceof AskAlly
           ? 3

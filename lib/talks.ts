@@ -450,6 +450,16 @@ const outcomes = new WeakMap<object, Outcome>();
 export const outcomeOf = (action: object): Outcome =>
   outcomes.get(action) ?? {};
 
+// What each of the person's demands costs in attitude, counted as it is answered.
+const demandCosts = new WeakMap<object, number>();
+
+/**
+ * What the person's demand costs in attitude, or `undefined` if it hasn't been answered. The original counts it before
+ *  its answer hands anything over (`diplo_answer_demand`, `:1967-1981`), so an advance sold or given doesn't change it.
+ */
+export const demandCostOf = (demand: object): number | undefined =>
+  demandCosts.get(demand);
+
 // The demands for an advance the person has met, by giving it or with a deal in its place.
 const met = new WeakSet<object>();
 
@@ -2098,16 +2108,17 @@ export const talks = ({ dependencies, random }: TalksRules) => {
     }
 
     const base: Outcome = { withdraws, patience: patienceSpent },
+      cost = demandAttitude(
+        kind,
+        computerRank,
+        personRank,
+        found.computerCount,
+        found.personCount
+      ),
       // Its attitude once the demand's own cost is counted, as the original adjusts it before answering (`:1967-1981`).
-      after =
-        meeting.live.value +
-        demandAttitude(
-          kind,
-          computerRank,
-          personRank,
-          found.computerCount,
-          found.personCount
-        );
+      after = meeting.live.value + cost;
+
+    demandCosts.set(proposal, cost);
 
     if ((tribute === 0 && (wanted === null || fear === 0)) || kind === 5) {
       if (!alliance) {

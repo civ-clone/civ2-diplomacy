@@ -458,6 +458,7 @@ describe("the person's proposals", (): void => {
       });
     });
 
+    // Asking one that knows more costs nothing (`:1967-1981`), even where what it gives evens the two up.
     it('given as an advance when the ally knows more', async (): Promise<void> => {
       expect(
         await hold(
@@ -483,12 +484,11 @@ describe("the person's proposals", (): void => {
         changes: {
           'person: advances': ['Bronze', 'Bronze, Wheel'],
           'person to computer: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
-          'computer to person: attitude': [40, 45],
           'computer to person: patience spent': [0, 8],
           'computer to person: flags': ['EVER_MET', 'MET_THIS_TURN, EVER_MET'],
         },
         events: ['advance:learned person Wheel'],
-        feelings: ['computer to person: 40 to 45, for ask-ally'],
+        feelings: [],
         draws: 1,
         offered: [],
       });
@@ -576,6 +576,25 @@ describe("the person's proposals", (): void => {
         draws: 1,
         offered: [],
       });
+    });
+
+    // The original counts what asking costs before it answers (`:1967-1981`): the sale evens their advances up, but too
+    //  late to matter.
+    it('an advance offered for sale instead, by one ahead only by that advance: asking still costs nothing', async (): Promise<void> => {
+      const { changes, feelings } = await hold(
+        meet({
+          computer: { advances: [Wheel], rank: 6 },
+          met: 95,
+          person: { gold: 1000, rank: 5 },
+          treaty: 'alliance',
+        }),
+        'person',
+        ['AskAlly', 'Accept']
+      );
+
+      expect(changes['person: advances']).eql(['none', 'Wheel']);
+      expect(changes['computer to person: attitude']).undefined;
+      expect(feelings).eql([]);
     });
 
     it('an advance offered for sale instead, and not bought', async (): Promise<void> => {
@@ -1123,6 +1142,45 @@ describe("the person's proposals", (): void => {
         draws: 1,
         offered: [],
       });
+    });
+
+    it('paid by one with units there: they leave as it pays, and that is told once', async (): Promise<void> => {
+      const { changes, events, steps } = await hold(
+        afraid({
+          computer: {
+            cities: [{ name: 'Ur', at: 21 }],
+            units: [{ name: 'horsemen', at: 3 }],
+          },
+          treaty: 'peace',
+        }),
+        'person',
+        ['DemandTribute']
+      );
+
+      expect(steps).include('computer: Accept');
+      expect(changes['person: gold']).eql([0, 400]);
+      expect(changes['unit horsemen']).eql([
+        "computer's at 3, with orders",
+        "computer's at 21",
+      ]);
+      expect(events.filter((event) => event.includes('units-withdrawn'))).eql([
+        'civ2-diplomacy:units-withdrawn computer person 1',
+      ]);
+    });
+
+    it('refused by one with units there but no city for them to go to: nothing is said of them', async (): Promise<void> => {
+      const { changes, events } = await hold(
+        meet({
+          computer: { units: [{ name: 'horsemen', at: 3 }] },
+          person: { cities: [{ name: 'Rome', at: 1 }] },
+          treaty: 'peace',
+        }),
+        'person',
+        ['DemandTribute']
+      );
+
+      expect(changes['unit horsemen']).undefined;
+      expect(events).eql([]);
     });
 
     // A demand is always there to make, as in the original, even where nothing would be paid. The page never says how much.
