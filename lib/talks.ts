@@ -1107,7 +1107,8 @@ export const talks = ({ dependencies, random }: TalksRules) => {
         other === computer ||
         other === person ||
         isBarbarian(other) ||
-        atWar(dependencies, computer, other)
+        atWar(dependencies, computer, other) ||
+        !conductsDiplomacy(dependencies, computer, other)
       ) {
         return;
       }
@@ -1244,7 +1245,8 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           inContact(dependencies, person, other) &&
           !atWar(dependencies, person, other) &&
           !allied(dependencies, computer, other) &&
-          !atWar(dependencies, computer, other)
+          !atWar(dependencies, computer, other) &&
+          conductsDiplomacy(dependencies, computer, other)
         ) {
           target = other;
           best = otherRank;
@@ -1487,7 +1489,12 @@ export const talks = ({ dependencies, random }: TalksRules) => {
           ),
         ...dependencies.playerRegistry
           .entries()
-          .filter((other: Player) => other !== computer && other !== person)
+          .filter(
+            (other: Player) =>
+              other !== computer &&
+              other !== person &&
+              conductsDiplomacy(dependencies, computer, other)
+          )
           .map((other: Player) => put.war(other, person, negotiation)),
         put.shareMaps(person, negotiation),
         // The gifts: its best advance and the next, gold, a unit.
@@ -1635,6 +1642,7 @@ export const talks = ({ dependencies, random }: TalksRules) => {
               (contact === 1 || inContact(dependencies, computer, other)) &&
               !atWar(dependencies, person, other) &&
               !allied(dependencies, computer, other) &&
+              conductsDiplomacy(dependencies, computer, other) &&
               rank(dependencies, other) - contact < best
             ) {
               chosen = other;

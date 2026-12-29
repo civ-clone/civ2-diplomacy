@@ -37,7 +37,7 @@ Two computer players don't talk: they meet when their units do (`Rules/civsMeet`
 
 An add-on with players of its own kind can keep a pair out of all this with a `ConductsDiplomacy` rule that answers
 `false` for them (`Rules/ConductsDiplomacy`): they are only ever in contact, and hold no talks, meetings, border incidents
-or audiences. What one does to the other, an attack or a war declared, still breaks their treaty and still costs what it
+or audiences, and neither names the other in its talks with someone else. What one does to the other, an attack or a war declared, still breaks their treaty and still costs what it
 costs with anyone.
 
 ## What the talks agree (`lib/proposals`, `lib/rules/terms`)
