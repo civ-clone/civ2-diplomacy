@@ -47,6 +47,16 @@ export declare const attack: (
   dependencies: Dependencies,
   player: Player
 ) => number;
+/**
+ * How far `attack` moves the strength a player wants before it feels safe from another it shares land with, and so
+ *  whether it settles for peace. The original's leaders move it by one step. A player with a place of its own on the
+ *  scale moves it by up to four (civ-clone/web-renderer#2361): in eight measured games one step changed about one
+ *  such decision in sixteen, and four change nearly half.
+ */
+export declare const daring: (
+  dependencies: Dependencies,
+  player: Player
+) => number;
 /** The leader's expansion attitude: 1 expansionist, −1 perfectionist, 0 otherwise. */
 export declare const expand: (
   dependencies: Dependencies,

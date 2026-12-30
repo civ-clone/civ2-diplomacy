@@ -1,5 +1,5 @@
 import Dependencies from '../lib/Dependencies';
-import { attack, civilize, expand } from '../lib/standing';
+import { attack, civilize, daring, expand } from '../lib/standing';
 import { mood } from '../lib/readers';
 import Aggressive from '@civ-clone/base-leader-trait-aggression/Aggression/Aggressive';
 import AggressionNormal from '@civ-clone/base-leader-trait-aggression/Aggression/Normal';
@@ -95,6 +95,34 @@ describe("the leader's attitudes", (): void => {
       personality.setPlace(BoldnessScale, -1);
 
       expect(read()).to.eql([-1, -1]);
+    } finally {
+      registry.unregister(personality);
+    }
+  });
+
+  it('should dare one step by its leader, and up to four by a place of its own on how bold it is (civ-clone/web-renderer#2361)', (): void => {
+    const { player, traitRegistry } = ledWith(Aggressive),
+      read = () => daring({ traitRegistry } as Dependencies, player),
+      registry = defaultGame.extension(personalities),
+      personality = registry.forPlayer(player);
+
+    try {
+      expect(read()).to.equal(1);
+
+      personality.setPlace(AggressionScale, -1);
+      expect(read()).to.equal(-1);
+
+      (
+        [
+          [-1, -4],
+          [0, 0],
+          [0.5, 2],
+          [1, 4],
+        ] as [number, number][]
+      ).forEach(([place, expected]) => {
+        personality.setPlace(BoldnessScale, place);
+        expect(read()).to.equal(expected);
+      });
     } finally {
       registry.unregister(personality);
     }

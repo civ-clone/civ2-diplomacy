@@ -29,6 +29,7 @@ import {
   attack,
   cities,
   civilize,
+  daring,
   expand,
   gangUpLeader,
   hostile,
@@ -833,7 +834,7 @@ export const feelsSecure = (
 
   return !(
     Math.trunc((ourAttack << 2) / theirStrength) <
-      security - attack(dependencies, player) + 4 && sharedCities !== 0
+      security - daring(dependencies, player) + 4 && sharedCities !== 0
   );
 };
 
