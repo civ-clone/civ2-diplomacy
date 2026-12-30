@@ -8,7 +8,8 @@ export declare const nukes: (
 ) => number;
 /**
  * The leader's attack attitude from @LEADERS, as civ2-civilization gives it: 1 Aggressive, −1 Friendly (rational), 0
- *  otherwise.
+ *  otherwise. Read as how bold the leader is, which goes by its aggression until a player is given a place of its own
+ *  there (civ-clone/web-renderer#2361).
  */
 export declare const mood: (
   dependencies: Dependencies,

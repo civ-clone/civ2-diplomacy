@@ -39,7 +39,10 @@ export declare const cities: (
   dependencies: import('@civ-clone/base-diplomacy/lib/Dependencies').Dependencies,
   player: Player
 ) => number;
-/** The leader's attack attitude: 1 aggressive, −1 friendly (rational), 0 otherwise. */
+/**
+ * The leader's attack attitude: 1 aggressive, −1 friendly (rational), 0 otherwise. Read as how bold the leader is, as
+ *  `readers`' `mood` is.
+ */
 export declare const attack: (
   dependencies: Dependencies,
   player: Player
