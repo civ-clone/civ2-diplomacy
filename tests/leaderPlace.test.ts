@@ -85,9 +85,9 @@ describe("the leader's attitudes", (): void => {
       registry = defaultGame.extension(personalities),
       personality = registry.forPlayer(player);
 
-    expect(read()).to.eql([1, 1]);
-
     try {
+      expect(read()).to.eql([1, 1]);
+
       personality.setPlace(AggressionScale, 0);
 
       expect(read()).to.eql([0, 0]);
