@@ -8,8 +8,8 @@ import {
   power,
   rankFromTop,
 } from '@civ-clone/base-diplomacy/lib/standing';
+import { BoldnessScale } from '@civ-clone/base-leader-personality/Scales';
 import {
-  AggressionScale,
   DevelopmentScale,
   MilitarismScale,
 } from '@civ-clone/core-civilization/LeaderScale';
@@ -80,9 +80,12 @@ export const knows = (
 
 export const cities = cityCount;
 
-/** The leader's attack attitude: 1 aggressive, −1 friendly (rational), 0 otherwise. */
+/**
+ * The leader's attack attitude: 1 aggressive, −1 friendly (rational), 0 otherwise. Read as how bold the leader is, as
+ *  `readers`' `mood` is.
+ */
 export const attack = (dependencies: Dependencies, player: Player): number =>
-  roundedPlayerPlace(dependencies.traitRegistry, player, AggressionScale);
+  roundedPlayerPlace(dependencies.traitRegistry, player, BoldnessScale);
 
 /** The leader's expansion attitude: 1 expansionist, −1 perfectionist, 0 otherwise. */
 export const expand = (dependencies: Dependencies, player: Player): number =>
