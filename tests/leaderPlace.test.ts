@@ -116,12 +116,19 @@ describe("the leader's attitudes", (): void => {
         [
           // The dial's steps, a fifth each: as far one way as the other, and whole.
           [-1, -4],
+          [-0.8, -3],
           [-0.6, -2],
+          [-0.4, -2],
           [-0.2, -1],
           [0, 0],
           [0.2, 1],
+          [0.4, 2],
           [0.6, 2],
+          [0.8, 3],
           [1, 4],
+          // Halves between them go outwards, both ways.
+          [-0.125, -1],
+          [0.125, 1],
         ] as [number, number][]
       ).forEach(([place, expected]) => {
         personality.setPlace(BoldnessScale, place);
