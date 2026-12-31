@@ -35,6 +35,7 @@ import {
   civsMeetAlliance,
   countIncidents,
   driftAttitude,
+  feelsSecure,
 } from '../lib/rules/turnStart';
 import { Alphabet, BronzeWorking } from '@civ-clone/civ2-science/Advances';
 import position, { Side } from './lib/position';
@@ -53,7 +54,11 @@ import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
 import SenateRecord from '../Records/SenateRecord';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import { BoldnessScale } from '@civ-clone/base-leader-personality/Scales';
+import { AggressionScale } from '@civ-clone/core-civilization/LeaderScale';
+import defaultGame from '@civ-clone/core-game/defaultGame';
 import { expect } from 'chai';
+import { personalities } from '@civ-clone/base-leader-personality/Personality';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
 import alliesJoinWar from '../lib/alliances';
@@ -786,6 +791,38 @@ describe('computer players meeting', (): void => {
     expect(treatyLevel(setUp.dependencies, one, two)).equal(TreatyLevel.Peace);
     expect(setUp.advances.get(one)).include(BronzeWorking);
     expect(setUp.advances.get(two)).include(Alphabet);
+  });
+
+  it('feel safe from an equal only when bold, and from a weaker one unless cautious, by up to four steps for a player with a place of its own (civ-clone/web-renderer#2361)', (): void => {
+    const setUp = position([
+        { cities: [0], units: [{ on: 0, attack: 8, defence: 4 }] },
+        { cities: [0], units: [{ on: 0, attack: 8, defence: 4 }] },
+        { cities: [0], units: [{ on: 0, attack: 0, defence: 4 }] },
+      ]),
+      [player, equal, weaker] = setUp.players,
+      safeFrom = (other: Player): boolean =>
+        feelsSecure(setUp.dependencies, player, other, () => 0),
+      registry = defaultGame.extension(personalities),
+      personality = registry.forPlayer(player);
+
+    try {
+      expect([safeFrom(equal), safeFrom(weaker)]).eql([false, true]);
+
+      // A place on the scale Boldness follows counts for one step, as an original leader's attitude does.
+      personality.setPlace(AggressionScale, -1);
+      expect([safeFrom(equal), safeFrom(weaker)]).eql([false, true]);
+
+      personality.setPlace(BoldnessScale, -1);
+      expect([safeFrom(equal), safeFrom(weaker)]).eql([false, false]);
+
+      personality.setPlace(BoldnessScale, 0);
+      expect([safeFrom(equal), safeFrom(weaker)]).eql([false, true]);
+
+      personality.setPlace(BoldnessScale, 1);
+      expect([safeFrom(equal), safeFrom(weaker)]).eql([true, true]);
+    } finally {
+      registry.unregister(personality);
+    }
   });
 
   it('ally against a person who leads the world (`diplo_civs_meet_alliance`)', (): void => {

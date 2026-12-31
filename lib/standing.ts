@@ -20,7 +20,11 @@ import Player from '@civ-clone/core-player/Player';
 import { hasVendetta } from '@civ-clone/library-diplomacy/lib/holds';
 import isHuman from '@civ-clone/civ2-difficulty/isHuman';
 import { launchedPerson } from './spaceRace';
-import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
+import {
+  ownPlace,
+  roundedPlace,
+  roundedPlayerPlace,
+} from '@civ-clone/base-leader-personality/lib/playerPlace';
 import { rankings } from '@civ-clone/core-power/lib/rank';
 import { levelOf } from '@civ-clone/civ2-difficulty/level';
 
@@ -86,6 +90,24 @@ export const cities = cityCount;
  */
 export const attack = (dependencies: Dependencies, player: Player): number =>
   roundedPlayerPlace(dependencies.traitRegistry, player, BoldnessScale);
+
+// How many of the original's steps a place of a player's own is worth to `daring`.
+const DARING_STEPS = 4;
+
+/**
+ * How far a leader's attack attitude moves the strength a player wants before it feels safe from another it shares land
+ *  with, and so whether it settles for peace, and whether it calls an ally to a war. The original's leaders move it by
+ *  one step. A player with a place of its own on the scale moves it by up to four, in whole steps, as it's compared with
+ *  a whole number (civ-clone/web-renderer#2361). Between a cautious leader and a bold one, a step each way made peace in
+ *  69% and 63% of eight measured games' meetings; four each way would have made it in 74% and 29%.
+ */
+export const daring = (dependencies: Dependencies, player: Player): number => {
+  const own = ownPlace(player, BoldnessScale);
+
+  return own === null
+    ? attack(dependencies, player)
+    : roundedPlace(own * DARING_STEPS);
+};
 
 /** The leader's expansion attitude: 1 expansionist, −1 perfectionist, 0 otherwise. */
 export const expand = (dependencies: Dependencies, player: Player): number =>
